@@ -2,7 +2,7 @@ import {createClient} from "@supabase/supabase-js";
 import printroveSnapshot from "@/data/printrove-catalogue.json";
 import type {Product,PrintroveVariant} from "@/data/products";import {formatProductDescription} from "@/lib/product-content";
 
-const base=()=>process.env.PRINTROVE_API_BASE_URL||"https://api.printrove.com/api";
+const base=()=>"https://api.printrove.com/api";
 type ApiVariant={id:number;sku:string|null;product?:{id?:number;name?:string;color?:string|null;size?:string|null};is_active?:boolean;selling_price?:string|null;mockup?:{front_mockup_thumbnail?:string|null;front_mockup?:string|null;back_mockup_thumbnail?:string|null;back_mockup?:string|null}};
 type ApiProduct={id:number;name:string;product?:{id?:number;name?:string|null;description?:string|null;category?:string|null};print_type?:string|null;total_price?:string|null;mockup?:{front_mockup?:string|null;front_mockup_thumbnail?:string|null;back_mockup?:string|null;back_mockup_thumbnail?:string|null};sample_images?:string[];variants?:ApiVariant[];variants_count?:number};
 type PriceMap=Record<string,number>;

@@ -1,7 +1,7 @@
 import type {Product} from "@/data/products";
-const apiBase=()=>((process.env.QIKINK_API_BASE_URL||(process.env.QIKINK_ENV==="live"?"https://api.qikink.com":"https://sandbox.qikink.com")).replace(/\/+$/, ""));
+const apiBase=()=>process.env.QIKINK_MODE==="live"?"https://api.qikink.com":"https://sandbox.qikink.com";
 export function isQikinkConfigured(){return Boolean(process.env.QIKINK_CLIENT_ID&&process.env.QIKINK_CLIENT_SECRET)}
-export function qikinkEnvironment(){return process.env.QIKINK_ENV==="live"?"live":"sandbox"}
+export function qikinkEnvironment(){return process.env.QIKINK_MODE==="live"?"live":"sandbox"}
 type QikinkMappingValue=string|{sku?:string};
 function mappings():Record<string,QikinkMappingValue>{try{return JSON.parse(process.env.QIKINK_PRODUCT_MAPPINGS_JSON||"{}")}catch{return {}}}
 export function getQikinkSku(product:Pick<Product,"id"|"slug"|"color">,size?:string){const map=mappings();const variant=size||"ONE SIZE";const keys=[`${product.id}|${product.color}|${variant}`,`${product.id}|${variant}`,`${product.slug}|${product.color}|${variant}`,`${product.slug}|${variant}`,product.id,product.slug];for(const key of keys){const value=map[key];const sku=typeof value==="string"?value:value?.sku;if(sku?.trim())return sku.trim()}return null}
