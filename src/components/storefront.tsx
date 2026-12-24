@@ -10,7 +10,7 @@ export function Header(){
  useEffect(()=>{function close(e:KeyboardEvent){if(e.key==="Escape"){setShopMenu(false);setSearch(false);setMenu(false)}}window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close)},[]);
  return <><div className="announcement">Complimentary shipping on orders over ₹1,999 <span>·</span> India</div>
  <header className="header premium-header">
-  <Link href="/" className="wordmark" onClick={()=>{setMenu(false);setSearch(false)}}><img className="wordmark-image" src="/brand/seacholic-mark.png" alt="SEACHOLIC"/></Link>
+  <Link href="/" className="wordmark" onClick={()=>{setMenu(false);setSearch(false)}}><img className="wordmark-image" src="/brand/seacholic-logo.png" alt="SEACHOLIC"/></Link>
   <nav className={menu?"nav nav-open":"nav"} aria-label="Main navigation">
    <button className="nav-shop-trigger" aria-expanded={shopMenu} onClick={()=>{setShopMenu(!shopMenu);setSearch(false)}}>Shop <ChevronDown size={14}/></button>
    <Link href="/#collections" onClick={()=>{setMenu(false);setShopMenu(false)}}>Collections</Link>
@@ -37,7 +37,7 @@ export function Header(){
 }
 export function Footer(){
  return <footer className="footer premium-footer"><div className="footer-main">
-  <div className="footer-brand"><Link href="/" className="wordmark wordmark-footer"><img className="wordmark-image" src="/brand/seacholic-mark.png" alt="SEACHOLIC"/></Link><p>Considered apparel and everyday pieces inspired by the ocean.</p></div>
+  <div className="footer-brand"><Link href="/" className="wordmark wordmark-footer"><img className="wordmark-image" src="/brand/seacholic-logo.png" alt="SEACHOLIC"/></Link><p>Considered apparel and everyday pieces inspired by the ocean.</p></div>
   <div><b>Discover</b><Link href="/shop">Shop all</Link><Link href="/#collections">Collections</Link><Link href="/customise">Custom Studio</Link><Link href="/offers">Offers</Link></div>
   <div><b>Customer care</b><Link href="/account">My account</Link><Link href="/support">Help & support</Link><Link href="/support#shipping">Shipping</Link><Link href="/support#returns">Returns</Link></div>
   <div><b>Seacholic</b><Link href="/about">Our story</Link><Link href="/contact">Contact us</Link><Link href="/affiliate">Affiliate programme</Link></div>
