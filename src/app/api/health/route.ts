@@ -1,0 +1,4 @@
+import {NextResponse} from "next/server";
+import {isQikinkConfigured,qikinkEnvironment,getQikinkMappingCount} from "@/lib/qikink";
+export const dynamic="force-dynamic";
+export async function GET(){return NextResponse.json({status:"ok",service:"seacholic-store",integrations:{supabase:Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROLE_KEY),razorpay:Boolean(process.env.RAZORPAY_KEY_ID&&process.env.RAZORPAY_KEY_SECRET),qikinkCredentialsConfigured:isQikinkConfigured(),qikinkEnvironment:qikinkEnvironment(),qikinkSkuMappings:getQikinkMappingCount(),qikinkOrderFulfilmentAvailable:isQikinkConfigured(),printroveCredentialsConfigured:Boolean(process.env.PRINTROVE_ACCESS_TOKEN),printroveWebhookConfigured:Boolean(process.env.PRINTROVE_WEBHOOK_SECRET),liveCheckoutEnabled:process.env.LIVE_CHECKOUT_ENABLED==="true"}})}

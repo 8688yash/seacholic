@@ -1,0 +1,1 @@
+import {AffiliateProgram} from "@/components/affiliate-program";import {Footer,Header} from "@/components/storefront";export const metadata={title:"Affiliate programme"};export default function Page(){return <><Header/><AffiliateProgram/><Footer/></>}
