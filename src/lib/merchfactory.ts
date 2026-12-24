@@ -4,6 +4,16 @@ type FactoryProduct={id:string;name:string;base_product:string|null;color:string
 type FactoryOrder={id:string;order_ref:string;status:string;shipping?:{awb?:string|null;tracking_url?:string|null}};
 type Page={data:FactoryProduct[];has_more:boolean;next_cursor:string|null};
 type ListingDetails={image?:string;price?:number;category?:string;description?:string};
+const rankArtwork:Record<string,string>={
+  "SC-RK-001":"Deck-Cadet","SC-RK-002":"Trainee-Marine-Engineer","SC-RK-003":"Engine-Cadet","SC-RK-004":"Third-Officer","SC-RK-005":"Second-Officer","SC-RK-006":"Chief-Officer","SC-RK-007":"Master-Captain","SC-RK-008":"Fourth-Engineer","SC-RK-009":"Third-Engineer","SC-RK-010":"Second-Engineer","SC-RK-011":"Chief-Engineer","SC-RK-012":"Electro-Technical-Officer","SC-RK-013":"Bosun","SC-RK-014":"Able-Seafarer-Deck","SC-RK-015":"Able-Seafarer-Engine","SC-RK-016":"Ordinary-Seafarer","SC-RK-017":"Radio-Officer-GMDSS","SC-RK-018":"Navigation-Officer","SC-RK-019":"Marine-Superintendent","SC-RK-020":"Merchant-Navy-Professional"
+};
+function artworkFor(p:FactoryProduct){
+  const code=p.name.match(/SC-RK-\d{3}/i)?.[0]?.toUpperCase();
+  const name=code?rankArtwork[code]:undefined;
+  if(!code||!name)return "";
+  const tone=/white|light/i.test(p.color||"")?"LIGHT":"DARK";
+  return `/designs/collection-1/01_Rank/${code}_${name}_FOR-${tone}.png`;
+}
 
 export function isMerchFactoryOrderingEnabled(){return process.env.MERCHFACTORY_ORDERS_ENABLED==="true"&&Boolean(process.env.MERCHFACTORY_API_KEY)}
 
@@ -40,9 +50,9 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
         all.push(...page.data);cursor=page.has_more&&page.next_cursor?page.next_cursor:undefined;
         if(cursor&&seen.has(cursor))throw new Error("Repeated Merch Factory cursor.");if(cursor)seen.add(cursor);
       }while(cursor);
-      const details=listingDetails();const defaultPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);
+      const details=listingDetails();const defaultPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||709);
       const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);const image=String(d.image||"").trim();
+        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);const image=String(d.image||artworkFor(p)).trim();
         const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size);
         if(p.status!=="active"||!variants.length)return [];
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
