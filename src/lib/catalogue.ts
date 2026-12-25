@@ -8,7 +8,7 @@ export function mergeProductOverrides(source:Product[],overrides:ProductOverride
   const byId=new Map(overrides.map(row=>[row.product_id,row]));
   const used=new Set<string>();
   const merged:Product[]=[];
-  for(const product of source){const row=byId.get(product.id);used.add(product.id);if(row?.active===false)continue;const data={...product,...(row?.product_data||{}),id:product.id};if(product.provider==="merchfactory"){data.id=product.id;data.provider=product.provider;data.merchFactoryProductId=product.merchFactoryProductId;data.merchFactoryVariants=product.merchFactoryVariants;data.color=product.color;data.colors=product.colors;data.sizes=product.sizes;}if(product.provider==="printrove"){data.name=product.name;data.slug=product.slug;data.category=product.category;data.collection=product.collection;data.department=product.department;data.rank=product.rank;data.garmentType=product.garmentType;data.price=product.price;data.image=product.image;data.printroveVariants=product.printroveVariants}if(row?.inventory_count!==null&&row?.inventory_count!==undefined)data.inventoryCount=row.inventory_count;merged.push(data)}
+  for(const product of source){const row=byId.get(product.id);used.add(product.id);if(row?.active===false)continue;const data={...product,...(row?.product_data||{}),id:product.id};if(product.provider==="merchfactory"){data.id=product.id;data.provider=product.provider;data.merchFactoryProductId=product.merchFactoryProductId;data.merchFactoryVariants=product.merchFactoryVariants;data.color=product.color;data.colors=product.colors;data.sizes=product.sizes;}if(product.provider==="printrove"){data.id=product.id;data.provider=product.provider;data.printroveProductId=product.printroveProductId;data.printroveVariants=product.printroveVariants;data.printroveVariantIdBySize=product.printroveVariantIdBySize;data.printroveSkuBySize=product.printroveSkuBySize;}if(row?.inventory_count!==null&&row?.inventory_count!==undefined)data.inventoryCount=row.inventory_count;merged.push(data)}
   for(const row of overrides){if(used.has(row.product_id)||!row.active)continue;const data={...row.product_data,id:row.product_id} as Product;if(data.id&&data.slug&&data.name&&Number.isFinite(data.price)&&data.image)merged.push({...data,inventoryCount:row.inventory_count})}
   return merged;
 }
@@ -24,7 +24,12 @@ function publicCatalogue(source:Product[]){
   return result;
 }
 export async function getStorefrontCatalogue():Promise<Product[]>{
-  const [printroveProducts,merchFactoryProducts]=await Promise.all([getPrintroveStorefrontProducts(),getMerchFactoryStorefrontProducts()]);const source=[...products,...printroveProducts,...merchFactoryProducts];
+  const withTimeout=<T,>(promise:Promise<T>,fallback:T)=>Promise.race([promise,new Promise<T>(resolve=>setTimeout(()=>resolve(fallback),9000))]);
+  const [printrove,merchFactory]=await Promise.all([
+    withTimeout(getPrintroveStorefrontProducts(),[]),
+    withTimeout(getMerchFactoryStorefrontProducts(),[])
+  ]);
+  const source=[...products,...printrove,...merchFactory];
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key)return publicCatalogue(source);
   try{const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("product_admin_overrides").select("product_id,product_data,active,inventory_count");if(error)throw error;return publicCatalogue(mergeProductOverrides(source,(data||[]) as ProductOverride[]))}catch(error){console.error("Admin product overrides unavailable:",error instanceof Error?error.message:"unknown error");return publicCatalogue(source)}

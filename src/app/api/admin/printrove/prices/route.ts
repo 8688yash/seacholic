@@ -5,11 +5,11 @@ import {createClient} from "@supabase/supabase-js";
 import {getPrintroveAdminVariants} from "@/lib/printrove";
 
 async function authorize(){
-  if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||!process.env.SUPABASE_SERVICE_ROLE_KEY||!process.env.ADMIN_EMAILS)return{error:NextResponse.json({error:"Admin access is not configured."},{status:503})};
+  if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||!process.env.SUPABASE_SERVICE_ROLE_KEY)return{error:NextResponse.json({error:"Admin access is not configured."},{status:503})};
   const jar=await cookies();
   const auth=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{cookies:{getAll:()=>jar.getAll(),setAll:cs=>{try{cs.forEach(({name,value,options})=>jar.set(name,value,options))}catch{}}}});
   const {data:{user}}=await auth.auth.getUser();
-  const allowed=process.env.ADMIN_EMAILS.split(",").map(x=>x.trim().toLowerCase());
+  const allowed=(process.env.ADMIN_EMAILS || "").split(",").map(x=>x.trim().toLowerCase());
   if(!user?.email||!allowed.includes(user.email.toLowerCase()))return{error:NextResponse.json({error:"Admin access required."},{status:403})};
   return{db:createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})};
 }

@@ -1,3 +1,3 @@
 import {AboutPage} from "@/components/about-page";
-export const metadata={title:"Our story | Yash Gupta, Founder",description:"Meet Yash Gupta and discover the maritime idea behind SEACHOLIC."};
+export const metadata={title:"About SEACHOLIC",description:"Discover SEACHOLIC maritime apparel, original collections and Custom Studio."};
 export default function Page(){return <AboutPage/>}

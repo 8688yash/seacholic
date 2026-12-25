@@ -1,1 +1,1 @@
-import {InfoPage} from "@/components/storefront";export const metadata={title:"Your account"};export default function Page(){return <InfoPage kind="account"/>}
+import {InfoPage} from "@/components/storefront";export const metadata={title:"Your account"};export default async function Page({searchParams}:{searchParams:Promise<{next?:string}>}){const {next}=await searchParams;const nextPath=next&&next.startsWith("/")&&!next.startsWith("//")?next:"/account";return <InfoPage kind="account" nextPath={nextPath}/>}

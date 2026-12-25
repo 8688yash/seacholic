@@ -1,27 +1,12 @@
 import type {Product} from "@/data/products";
-import mockupViews from "@/data/merchfactory-mockups.json";
+import mockupManifest from "./merchfactory-mockups.json";
 
-type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:Array<{sku:string;size:string}>};
+type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:Array<{sku:string;size:string}>;[key:string]:unknown};
 type FactoryOrder={id:string;order_ref:string;status:string;shipping?:{awb?:string|null;tracking_url?:string|null}};
 type Page={data:FactoryProduct[];has_more:boolean;next_cursor:string|null};
 type ListingDetails={image?:string;price?:number;category?:string;description?:string};
-const rankArtwork:Record<string,string>={
-  "SC-RK-001":"Deck-Cadet","SC-RK-002":"Trainee-Marine-Engineer","SC-RK-003":"Engine-Cadet","SC-RK-004":"Third-Officer","SC-RK-005":"Second-Officer","SC-RK-006":"Chief-Officer","SC-RK-007":"Master-Captain","SC-RK-008":"Fourth-Engineer","SC-RK-009":"Third-Engineer","SC-RK-010":"Second-Engineer","SC-RK-011":"Chief-Engineer","SC-RK-012":"Electro-Technical-Officer","SC-RK-013":"Bosun","SC-RK-014":"Able-Seafarer-Deck","SC-RK-015":"Able-Seafarer-Engine","SC-RK-016":"Ordinary-Seafarer","SC-RK-017":"Radio-Officer-GMDSS","SC-RK-018":"Navigation-Officer","SC-RK-019":"Marine-Superintendent","SC-RK-020":"Merchant-Navy-Professional"
-};
-function artworkFor(p:FactoryProduct){
-  const code=p.name.match(/SC-RK-\d{3}/i)?.[0]?.toUpperCase();
-  const name=code?rankArtwork[code]:undefined;
-  if(!code||!name)return "";
-  const tone=/white|light/i.test(p.color||"")?"LIGHT":"DARK";
-  return `/designs/collection-1/01_Rank/${code}_${name}_FOR-${tone}.png`;
-}
-function mockupsFor(p:FactoryProduct){
-  const code=p.name.match(/SC2?-RK-\d{3}/i)?.[0]?.toUpperCase();
-  const light=/white|light|cream|natural|beige|yellow/i.test(p.color||"");
-  const key=code?`${code}-${light?"light":"dark"}`:(light?"generic-light":"");
-  const views=(mockupViews as Record<string,Record<string,string>>)[key]||{};
-  return [views.Front,views.Back,views["Left Sleeve"],views["Right Sleeve"]].filter((image):image is string=>Boolean(image));
-}
+type LocalMockupSet={key:string;name:string;views:Record<string,string>};
+const localMockups=new Map((mockupManifest.products as LocalMockupSet[]).map(set=>[set.key,set.views]));
 
 export function isMerchFactoryOrderingEnabled(){return process.env.MERCHFACTORY_ORDERS_ENABLED==="true"&&Boolean(process.env.MERCHFACTORY_API_KEY)}
 
@@ -42,11 +27,34 @@ function listingDetails():Record<string,ListingDetails>{
   try{const parsed=JSON.parse(process.env.MERCHFACTORY_LISTINGS_JSON||"{}");return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{}}catch{return {}}
 }
 function categoryFor(text:string){if(/hoodie|sweatshirt/i.test(text))return "Hoodie";if(/t[ -]?shirt|\btee\b/i.test(text))return "T-Shirt";if(/polo/i.test(text))return "Polo Shirt";return "Apparel"}
+function localMockupGallery(name:string):string[]{
+  const key=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const views=localMockups.get(key);
+  if(!views)return [];
+  return ["Front","Back","Left Sleeve","Right Sleeve"].flatMap(view=>views[view]?[views[view]]:[]);
+}
+function merchFactoryMockups(product:FactoryProduct,listing:ListingDetails):string[]{
+  const local=localMockupGallery(product.name);
+  if(local.length)return local;
+  const found:string[]=[];const seen=new Set<string>();
+  const imageUrl=(value:string)=>/^https?:\/\//i.test(value)||/^\/(?!\/)/.test(value);
+  const visit=(value:unknown,key="",depth=0)=>{
+    if(depth>6||value==null)return;
+    if(typeof value==="string"){
+      if(imageUrl(value)&&/(image|mockup|preview|front|back|side|sleeve|gallery)/i.test(key)&&!seen.has(value)){seen.add(value);found.push(value)}
+      return;
+    }
+    if(Array.isArray(value)){for(const item of value)visit(item,key,depth+1);return}
+    if(typeof value==="object")for(const [childKey,child] of Object.entries(value as Record<string,unknown>))visit(child,childKey,depth+1);
+  };
+  visit(listing,"listing");visit(product);
+  return found.slice(0,8);
+}
 let cached:{at:number;products:Product[]}|null=null;
 let pending:Promise<Product[]>|null=null;
 export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
   if(!process.env.MERCHFACTORY_API_KEY)return [];
-  if(cached&&Date.now()-cached.at<120000)return cached.products;
+  if(cached&&Date.now()-cached.at<15000)return cached.products;
   if(pending)return pending;
   pending=(async()=>{
     try{
@@ -58,14 +66,15 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
         all.push(...page.data);cursor=page.has_more&&page.next_cursor?page.next_cursor:undefined;
         if(cursor&&seen.has(cursor))throw new Error("Repeated Merch Factory cursor.");if(cursor)seen.add(cursor);
       }while(cursor);
-      const details=listingDetails();const defaultPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||709);
+      const details=listingDetails();const configuredPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);const defaultPrice=configuredPrice>0?configuredPrice:1299;
       const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);const images=mockupsFor(p);const image=String(images[0]||d.image||artworkFor(p)).trim();
+        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);
         const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size);
         if(p.status!=="active"||!variants.length)return [];
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
+        const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
         const color=p.color||"Standard";
-        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,...(images.length?{images}:{}),tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
+        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
       });
       cached={at:Date.now(),products};return products;
     }catch(error){console.error("Merch Factory catalogue unavailable:",error instanceof Error?error.message:"Unknown error");return cached?.products||[]}

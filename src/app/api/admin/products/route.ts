@@ -8,7 +8,7 @@ import {getPrintroveStorefrontProducts} from "@/lib/printrove";
 import {mergeProductOverrides} from "@/lib/catalogue";
 
 async function authorize(){
-  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,key=process.env.SUPABASE_SERVICE_ROLE_KEY,emails=process.env.ADMIN_EMAILS;
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,key=process.env.SUPABASE_SERVICE_ROLE_KEY,emails=process.env.ADMIN_EMAILS || "";
   if(!url||!anon||!key||!emails)return{error:NextResponse.json({error:"Admin access needs Supabase URL, public key, server key and ADMIN_EMAILS."},{status:503})};
   const jar=await cookies();const auth=createServerClient(url,anon,{cookies:{getAll:()=>jar.getAll(),setAll:cs=>{try{cs.forEach(({name,value,options})=>jar.set(name,value,options))}catch{}}}});
   const {data:{user}}=await auth.auth.getUser();const allowed=emails.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);

@@ -1,7 +1,7 @@
 "use client";
 import {createContext,useContext,useEffect,useMemo,useState} from "react";
 import type {Product} from "@/data/products";
-export type Customization={designId:string;name:string;rank:string;vessel:string;message:string;printColor:string;font:string;placement:"front"|"back"};
+export type Customization={designId:string;name:string;rank:string;vessel:string;message:string;printColor:string;font:string;placement:"front"|"back";artwork?:{front?:string;back?:string;sleeve?:string}};
 type CartLine={product:Product;qty:number;size?:string;color?:string;customization?:Customization};
 function cartPrice(line:CartLine){return line.product.printroveVariants?.find(v=>v.color===(line.color||line.product.color)&&v.size===(line.size||"ONE SIZE"))?.price??line.product.price}
 type Store={cart:CartLine[];cartOpen:boolean;setCartOpen:(x:boolean)=>void;add:(p:Product,size?:string,customization?:Customization,color?:string)=>void;remove:(id:string,size?:string,designId?:string,color?:string)=>void;changeQty:(id:string,size:string|undefined,delta:number,designId?:string,color?:string)=>void;count:number;subtotal:number};
