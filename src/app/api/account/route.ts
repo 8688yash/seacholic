@@ -20,9 +20,13 @@ export async function GET(request:Request){
   if(user.email)queries.push(db.from("orders").select(fields).eq("email",user.email.toLowerCase()).order("created_at",{ascending:false}).limit(25));
   const results=await Promise.all(queries);
   const found=new Map<string,any>();
-  for(const result of results){if(result.error)return NextResponse.json({error:"Order history is temporarily unavailable. Check the account tables and try again."},{status:503});for(const row of result.data||[])found.set(row.id,row)}
+  // Keep the signed-in account usable even if an older Supabase project has not
+  // had the optional commerce tables installed yet. Never turn this into a page
+  // crash or show internal database details to a customer.
+  if(results.some(result=>result.error))return NextResponse.json({profile:{displayName:profile?.display_name||displayName,email:user.email||""},orders:[],ordersAvailable:false});
+  for(const result of results)for(const row of result.data||[])found.set(row.id,row);
   const orders=[...found.values()].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,25);
   let itemsByOrder:Record<string,any[]>={};
-  if(orders.length){const {data:items,error:itemError}=await db.from("order_items").select("order_id,item_snapshot,quantity").in("order_id",orders.map(x=>x.id));if(itemError)return NextResponse.json({error:"Order items could not be loaded."},{status:503});for(const item of items||[])(itemsByOrder[item.order_id]??=[]).push({snapshot:item.item_snapshot,quantity:item.quantity})}
+  if(orders.length){const {data:items,error:itemError}=await db.from("order_items").select("order_id,item_snapshot,quantity").in("order_id",orders.map(x=>x.id));if(itemError)return NextResponse.json({profile:{displayName:profile?.display_name||displayName,email:user.email||""},orders:[],ordersAvailable:false});for(const item of items||[])(itemsByOrder[item.order_id]??=[]).push({snapshot:item.item_snapshot,quantity:item.quantity})}
   return NextResponse.json({profile:{displayName:profile?.display_name||displayName,email:user.email||""},orders:orders.map(order=>({...order,items:itemsByOrder[order.id]||[]})),ordersAvailable:true});
 }
