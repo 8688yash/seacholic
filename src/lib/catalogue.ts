@@ -24,7 +24,7 @@ function publicCatalogue(source:Product[]){
   return result;
 }
 export async function getStorefrontCatalogue():Promise<Product[]>{
-  const source=[...products,...await getPrintroveStorefrontProducts(),...await getMerchFactoryStorefrontProducts()];
+  const [printroveProducts,merchFactoryProducts]=await Promise.all([getPrintroveStorefrontProducts(),getMerchFactoryStorefrontProducts()]);const source=[...products,...printroveProducts,...merchFactoryProducts];
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key)return publicCatalogue(source);
   try{const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("product_admin_overrides").select("product_id,product_data,active,inventory_count");if(error)throw error;return publicCatalogue(mergeProductOverrides(source,(data||[]) as ProductOverride[]))}catch(error){console.error("Admin product overrides unavailable:",error instanceof Error?error.message:"unknown error");return publicCatalogue(source)}
