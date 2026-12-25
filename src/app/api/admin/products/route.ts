@@ -4,7 +4,7 @@ import {createServerClient} from "@supabase/ssr";
 import {createClient} from "@supabase/supabase-js";
 import {products,type Product} from "@/data/products";
 import {getMerchFactoryStorefrontProducts} from "@/lib/merchfactory";
-import {getPrintroveStorefrontProducts} from "@/lib/printrove";
+import {getPrintroveAdminCatalogueProducts} from "@/lib/printrove";
 import {mergeProductOverrides} from "@/lib/catalogue";
 
 async function authorize(){
@@ -15,12 +15,22 @@ async function authorize(){
   if(!user?.email||!allowed.includes(user.email.toLowerCase()))return{error:NextResponse.json({error:"Admin access required."},{status:403})};
   return{db:createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}),user};
 }
+let sourceCache:{at:number;products:Product[]}|null=null;
 async function sourceCatalogue(){
-  // Keep one slow provider from making the entire admin inventory look empty.
-  const settled=await Promise.allSettled([getPrintroveStorefrontProducts(),getMerchFactoryStorefrontProducts()]);
-  const printrove=settled[0].status==="fulfilled"?settled[0].value:[];
-  const merchfactory=settled[1].status==="fulfilled"?settled[1].value:[];
-  return [...products,...printrove,...merchfactory];
+  if(sourceCache&&Date.now()-sourceCache.at<30_000)return sourceCache.products;
+  const bounded=<T,>(promise:Promise<T>,fallback:T,label:string)=>new Promise<T>(resolve=>{const timer=setTimeout(()=>{console.warn(`${label} admin catalogue timed out`);resolve(fallback)},12_000);promise.then(resolve,error=>{console.error(`${label} admin catalogue failed:`,error instanceof Error?error.message:"unknown error");resolve(fallback)}).finally(()=>clearTimeout(timer))});
+  // Admin pricing needs product and variant data, but not the slow per-product
+  // mockup enrichment used by the storefront. A provider timeout must not blank
+  // the whole inventory screen.
+  const [printrove,merchfactory]=await Promise.all([
+    bounded(getPrintroveAdminCatalogueProducts(),[] as Product[],"Printrove"),
+    bounded(getMerchFactoryStorefrontProducts(),[] as Product[],"Merch Factory")
+  ]);
+  const source=[...products,...printrove,...merchfactory];
+  sourceCache={at:Date.now(),products:source};
+  const printroveCount=printrove.length,merchFactoryCount=merchfactory.length;
+  console.info("Admin product catalogue loaded",{store:products.length,printrove:printroveCount,merchfactory:merchFactoryCount,total:source.length});
+  return source;
 }
 
 export async function GET(){
@@ -34,7 +44,7 @@ export async function GET(){
       const visible=source.map(p=>({...p,active:p.provider==="merchfactory"?Boolean(p.image&&p.price>0):true}));
       return NextResponse.json({products:visible.filter(p=>p.name&&p.slug),categories:[...new Set(visible.map(p=>p.category).filter(Boolean))],overrides:0,pricingStorageAvailable:false,warning:"Products loaded from the connected providers. Apply the product admin schema in Supabase to save price and image edits."});
     }
-    const overrides=result.data||[];const visible=mergeProductOverrides(source,overrides as any);const inactive=overrides.filter(x=>!x.active).map(row=>{const base=source.find(x=>x.id===row.product_id);return base?{...base,...row.product_data,id:base.id,active:false,inventoryCount:row.inventory_count}:({...row.product_data,id:row.product_id,active:false,inventoryCount:row.inventory_count} as Product)});const combined=[...visible.map(p=>({...p,active:p.provider==="merchfactory"?Boolean(p.image&&p.price>0):true})),...inactive];return NextResponse.json({products:combined.filter(p=>p.name&&p.slug),categories:[...new Set(combined.map(p=>p.category).filter(Boolean))],overrides:overrides.length,pricingStorageAvailable:true});
+    const overrides=result.data||[];const visible=mergeProductOverrides(source,overrides as any);const inactive=overrides.filter(x=>!x.active).map(row=>{const base=source.find(x=>x.id===row.product_id);return base?{...base,...row.product_data,id:base.id,active:false,inventoryCount:row.inventory_count}:({...row.product_data,id:row.product_id,active:false,inventoryCount:row.inventory_count} as Product)});const sourceIds=new Set(source.map(p=>p.id));const savedFallback=overrides.filter(row=>row.active&&!sourceIds.has(row.product_id)).map(row=>({...row.product_data,id:row.product_id,active:true,inventoryCount:row.inventory_count} as Product));const combined=[...visible.map(p=>({...p,active:p.provider==="merchfactory"?Boolean(p.image&&p.price>0):true})),...savedFallback,...inactive];return NextResponse.json({products:combined.filter(p=>p.name&&p.slug),categories:[...new Set(combined.map(p=>p.category).filter(Boolean))],overrides:overrides.length,pricingStorageAvailable:true,providerCounts:{store:products.length,printrove:source.filter(p=>p.provider==="printrove").length,merchfactory:source.filter(p=>p.provider==="merchfactory").length}});
   }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Could not load the connected product catalogues."},{status:503})}
 }
 
