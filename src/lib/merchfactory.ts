@@ -1,4 +1,5 @@
 import type {Product} from "@/data/products";
+import mockupViews from "@/data/merchfactory-mockups.json";
 
 type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:Array<{sku:string;size:string}>};
 type FactoryOrder={id:string;order_ref:string;status:string;shipping?:{awb?:string|null;tracking_url?:string|null}};
@@ -13,6 +14,13 @@ function artworkFor(p:FactoryProduct){
   if(!code||!name)return "";
   const tone=/white|light/i.test(p.color||"")?"LIGHT":"DARK";
   return `/designs/collection-1/01_Rank/${code}_${name}_FOR-${tone}.png`;
+}
+function mockupsFor(p:FactoryProduct){
+  const code=p.name.match(/SC2?-RK-\d{3}/i)?.[0]?.toUpperCase();
+  const light=/white|light|cream|natural|beige|yellow/i.test(p.color||"");
+  const key=code?`${code}-${light?"light":"dark"}`:(light?"generic-light":"");
+  const views=(mockupViews as Record<string,Record<string,string>>)[key]||{};
+  return [views.Front,views.Back,views["Left Sleeve"],views["Right Sleeve"]].filter((image):image is string=>Boolean(image));
 }
 
 export function isMerchFactoryOrderingEnabled(){return process.env.MERCHFACTORY_ORDERS_ENABLED==="true"&&Boolean(process.env.MERCHFACTORY_API_KEY)}
@@ -52,12 +60,12 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
       }while(cursor);
       const details=listingDetails();const defaultPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||709);
       const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);const image=String(d.image||artworkFor(p)).trim();
+        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);const images=mockupsFor(p);const image=String(images[0]||d.image||artworkFor(p)).trim();
         const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size);
         if(p.status!=="active"||!variants.length)return [];
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
         const color=p.color||"Standard";
-        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
+        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,...(images.length?{images}:{}),tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
       });
       cached={at:Date.now(),products};return products;
     }catch(error){console.error("Merch Factory catalogue unavailable:",error instanceof Error?error.message:"Unknown error");return cached?.products||[]}
