@@ -2,6 +2,7 @@ import {PrintroveCatalogueProvider} from "@/components/printrove-catalogue-provi
 import type { Metadata } from "next";
 import "./globals.css";
 import "./premium.css";
+import "./studio.css";
 import { StoreProvider } from "@/components/store-provider";
 import { ChatWidget } from "@/components/chat-widget";
 const siteUrl = (() => {
