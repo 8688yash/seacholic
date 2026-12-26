@@ -1,4 +1,4 @@
-import printroveSnapshot from "@/data/printrove-catalogue.json";
+import {readCatalogueSnapshot} from "@/lib/catalogue-snapshot";
 import {unstable_cache} from "next/cache";
 import {createClient} from "@supabase/supabase-js";
 import type {Product,PrintroveVariant} from "@/data/products";import {formatProductDescription} from "@/lib/product-content";import {collectionForProduct} from "@/lib/collections";
@@ -104,9 +104,12 @@ export function getPrintroveProductPage(page=1):Promise<PrintrovePageResult>{
   pageRequests.set(safePage,request);return request;
 }
 
+let bundledProducts:PrintroveProduct[]|null=null;
 export function getBundledPrintroveProducts():PrintroveProduct[]{
+  if(bundledProducts)return bundledProducts;
   const price=Math.max(1,Number(process.env.PRINTROVE_DEFAULT_RETAIL_PRICE||1299));
-  return (printroveSnapshot as unknown as ApiProduct[]).map(p=>mapPrintroveProduct(p,price)).filter((p):p is PrintroveProduct=>Boolean(p));
+  bundledProducts=readCatalogueSnapshot<ApiProduct>("printrove-catalogue.json").map(p=>mapPrintroveProduct(p,price)).filter((p):p is PrintroveProduct=>Boolean(p));
+  return bundledProducts;
 }
 export async function getPrintroveAdminCatalogueProducts():Promise<PrintroveProduct[]>{return(await getPrintroveProductPage(1)).products}
 export async function getPrintroveProductById(productId:string):Promise<PrintroveProduct|null>{

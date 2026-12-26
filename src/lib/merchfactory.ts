@@ -1,5 +1,5 @@
 import factoryStorefront from "@/data/merchfactory-storefront.json";
-import factorySnapshot from "@/data/merchfactory-catalogue.json";
+import {readCatalogueSnapshot} from "@/lib/catalogue-snapshot";
 import type {Product} from "@/data/products";
 import mockupManifest from "./merchfactory-mockups.json";
 
@@ -72,7 +72,8 @@ function mapFactoryProducts(all:FactoryProduct[]):Product[]{
 let cached:{at:number;products:Product[]}|null=null;
 let pending:Promise<Product[]>|null=null;
 export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
-  if(factorySnapshot.length)return mapFactoryProducts(factorySnapshot as unknown as FactoryProduct[]);
+  const factorySnapshot=readCatalogueSnapshot<FactoryProduct>("merchfactory-catalogue.json");
+  if(factorySnapshot.length)return mapFactoryProducts(factorySnapshot);
   if(factoryStorefront.length)return factoryStorefront as unknown as Product[];
   if(!process.env.MERCHFACTORY_API_KEY)return [];
   if(cached&&Date.now()-cached.at<15000)return cached.products;

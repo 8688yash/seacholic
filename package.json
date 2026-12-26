@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "prebuild": "node scripts/sync-storefront-catalogue.mjs"
+    "catalogue:sync": "node scripts/sync-storefront-catalogue.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
