@@ -89,5 +89,8 @@ export function collectionForProduct(product:CollectionProduct){
 
 export function collectionsForProduct(product:CollectionProduct){
   const primary=collectionForProduct(product);const code=(product.designCode||text(product).match(/\bsc2?[\s_-]*[a-z]{2}[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-").replace(/^SC-/,"SC2-");const rankNumber=code.match(/^SC2-RK-(\d{3})$/)?.[1];const index=Number(rankNumber);
-  const inferred=primary==="Rank Collection"&&index>=6&&index<=12?[primary,"Engine Room Collection"]:[primary];return [...new Set([...inferred,...(product.collections||[])].map(visibleCollection))];
+  const inferred=primary==="Rank Collection"&&index>=6&&index<=12?[primary,"Engine Room Collection"]:[primary];const audienceStories:string[]=[];
+  if(/\b(kids?|children|youth|toddler|little mariners?)\b/i.test(product.name))audienceStories.push("Little Mariner Collection");
+  if(/\b(family|matching|mom|mum|dad|parent)\b/i.test(product.name))audienceStories.push("Family Collection");
+  return [...new Set([...inferred,...(product.collections||[])].map(visibleCollection).concat(audienceStories))];
 }

@@ -1,5 +1,5 @@
 "use client";
-import {shopCategories,matchesStyleCategory} from "@/lib/shop-categories";import Link from "next/link";import {useEffect,useMemo,useState} from "react";import {Anchor,ArrowDown,ArrowLeft,ArrowRight,ArrowUpRight,Check,ChevronDown,Compass,Heart,Menu,MessageCircle,Minus,Plus,Search,Ship,ShoppingBag,SlidersHorizontal,Star,X} from "lucide-react";import {products,type Product} from "@/data/products";import {useStore} from "@/components/store-provider";import {AccountDashboard} from "@/components/account-dashboard";import {CheckoutForm} from "@/components/checkout-form";import {BulkInquiryForm} from "@/components/bulk-inquiry-form";import {hasFavourite,toggleFavourite,recordProductView} from "@/lib/customer-library";import {AccountNav} from "@/components/account-nav";import {collectionsForProduct,storefrontCollections,visibleCollection} from "@/lib/collections";
+import {usePrintroveCatalogue} from "@/components/printrove-catalogue-provider";import {shopCategories,matchesStyleCategory} from "@/lib/shop-categories";import Link from "next/link";import {useEffect,useMemo,useRef,useState} from "react";import {Anchor,ArrowDown,ArrowLeft,ArrowRight,ArrowUpRight,Check,ChevronDown,Compass,Heart,Menu,MessageCircle,Minus,Plus,Search,Ship,ShoppingBag,SlidersHorizontal,Star,X} from "lucide-react";import {products,type Product} from "@/data/products";import {useStore} from "@/components/store-provider";import {AccountDashboard} from "@/components/account-dashboard";import {CheckoutForm} from "@/components/checkout-form";import {BulkInquiryForm} from "@/components/bulk-inquiry-form";import {hasFavourite,toggleFavourite,recordProductView} from "@/lib/customer-library";import {AccountNav} from "@/components/account-nav";import {collectionsForProduct,storefrontCollections,visibleCollection} from "@/lib/collections";
 const img=(id:string,w=900)=>id.startsWith("http")?id:id?`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=85`:"data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 const providerImage=(source:string)=>/^(https?:\/\/|\/)/i.test(source)?source:"";
 function cardImage(p:Product,color:string){const variant=p.printroveVariants?.find(v=>v.color===color);return variant?(variant.images?.[0]||variant.image||""):p.image}
@@ -109,16 +109,38 @@ export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
  const [search,setSearch]=useState("");const [category,setCategory]=useState("");const [department,setDepartment]=useState("");const [rank,setRank]=useState("");const [collection,setCollection]=useState("");
  const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);
  const [visibleCount,setVisibleCount]=useState(100);
+ const moreRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{const q=new URLSearchParams(window.location.search);setSearch(q.get("q")||"");setCategory(q.get("category")||"");setDepartment(q.get("department")||"");setRank(q.get("rank")||"");setCollection(q.get("collection")?visibleCollection(q.get("collection")!):"")},[]);
- const allCatalogue=catalogue;
+ const printrove=usePrintroveCatalogue();
+ const allCatalogue=useMemo(()=>{
+   const byId=new Map(catalogue.map(p=>[p.id,p]));
+   for(const p of printrove.products)byId.set(p.id,p);
+   return [...byId.values()];
+ },[catalogue,printrove.products]);
  const categories=shopCategories;
- let shown=allCatalogue.filter(p=>(!category||matchesStyleCategory(p,category))&&(!collection||collectionsForProduct(p).includes(collection))&&(!department||p.audience===department||p.audience==="All"||!p.audience)&&(!rank||p.rank===rank||p.rank==="All Crew")&&
-  (p.name+" "+p.category+" "+p.collection+" "+collectionsForProduct(p).join(" ")+" "+(p.rank||"")).toLowerCase().includes(search.trim().toLowerCase())&&
-  (price==="Any price"||(price==="Under ₹1,000"&&p.price<1000)||(price==="₹1,000–₹1,999"&&p.price>=1000&&p.price<2000)||(price==="₹2,000 and above"&&p.price>=2000)));
- if(sort==="Price: low to high")shown=[...shown].sort((a,b)=>a.price-b.price);
- if(sort==="Price: high to low")shown=[...shown].sort((a,b)=>b.price-a.price);
- if(sort==="Name A to Z")shown=[...shown].sort((a,b)=>a.name.localeCompare(b.name));
+ const entries=useMemo(()=>allCatalogue.map(p=>({product:p,stories:collectionsForProduct(p)})),[allCatalogue]);
+ const shown=useMemo(()=>{
+   const query=search.trim().toLowerCase();
+   const matches=entries.filter(({product:p,stories})=>(!category||matchesStyleCategory(p,category))&&
+    (!collection||stories.includes(collection))&&(!department||p.audience===department||p.audience==="All"||!p.audience)&&
+    (!rank||p.rank===rank||p.rank==="All Crew")&&
+    (p.name+" "+p.category+" "+p.collection+" "+stories.join(" ")+" "+(p.rank||"")).toLowerCase().includes(query)&&
+    (price==="Any price"||(price==="Under ₹1,000"&&p.price<1000)||(price==="₹1,000–₹1,999"&&p.price>=1000&&p.price<2000)||(price==="₹2,000 and above"&&p.price>=2000)));
+   const products=matches.map(item=>item.product);
+   if(sort==="Price: low to high")products.sort((a,b)=>a.price-b.price);
+   if(sort==="Price: high to low")products.sort((a,b)=>b.price-a.price);
+   if(sort==="Name A to Z")products.sort((a,b)=>a.name.localeCompare(b.name));
+   return products;
+ },[entries,search,category,collection,department,rank,price,sort]);
  useEffect(()=>{setVisibleCount(100)},[search,category,department,rank,collection,sort,price]);
+ useEffect(()=>{
+   const target=moreRef.current;
+   if(!target||typeof IntersectionObserver==="undefined")return;
+   const observer=new IntersectionObserver(entries=>{
+     if(entries.some(entry=>entry.isIntersecting))setVisibleCount(count=>count+100);
+   },{rootMargin:"500px"});
+   observer.observe(target);return ()=>observer.disconnect();
+ },[visibleCount,shown.length]);
  function loadMore(){setVisibleCount(count=>count+100)}
  function clear(){setSearch("");setCategory("");setDepartment("");setRank("");setCollection("");setPrice("Any price");setSort("Featured")}
  return <Shell><main className="premium-shop">
@@ -137,10 +159,14 @@ export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
     <label>Rank <select value={rank} onChange={e=>setRank(e.target.value)}><option value="">All ranks</option>{[...new Set(allCatalogue.map(p=>p.rank).filter((r):r is string=>Boolean(r)&&r!=="All Crew"))].sort().map(r=><option key={r}>{r}</option>)}</select></label>
     <label>Price <select value={price} onChange={e=>setPrice(e.target.value)}>{["Any price","Under ₹1,000","₹1,000–₹1,999","₹2,000 and above"].map(s=><option key={s}>{s}</option>)}</select></label>
     <button onClick={clear}>Clear filters</button></div>}
+   {printrove.status==="loading"&&<div role="status">Loading the full Printrove catalogue…</div>}
+   {printrove.status==="error"&&<div role="status">The full catalogue could not be loaded. <button onClick={printrove.retry}>Retry</button></div>}
    <div className="premium-result-count">Showing {Math.min(visibleCount,shown.length)} {shown.length===1?"piece":"pieces"}{(collection||department||rank)&&<button onClick={clear}>Clear collection filters</button>}</div>
    {shown.length?<div className="product-grid">{shown.slice(0,visibleCount).map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>
+   :printrove.status==="loading"?<div className="premium-empty" role="status"><h2>Loading pieces…</h2></div>
+   :printrove.status==="error"?<div className="premium-empty"><h2>Catalogue temporarily unavailable.</h2><button onClick={printrove.retry}>Retry</button></div>
    :<div className="premium-empty"><h2>No pieces found.</h2><p>Try another search or clear your filters.</p><button className="button button-dark" onClick={clear}>Clear filters</button></div>}
-   {visibleCount<shown.length&&<div className="shop-load-more"><button className="button button-outline" onClick={loadMore}>Load more Seacholic products</button></div>}
+   {visibleCount<shown.length&&<div ref={moreRef} className="shop-load-more"><button className="button button-outline" onClick={loadMore}>Load more Seacholic products</button></div>}
   </div>
  </main></Shell>
 }
