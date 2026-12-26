@@ -1,8 +1,11 @@
+import {Suspense} from "react";
+import {AffiliateAttribution} from "@/components/affiliate-attribution";
 import {PrintroveCatalogueProvider} from "@/components/printrove-catalogue-provider";
 import type { Metadata } from "next";
 import "./globals.css";
 import "./premium.css";
 import "./studio.css";
+import "./affiliate-workspace.css";
 import { StoreProvider } from "@/components/store-provider";
 import { ChatWidget } from "@/components/chat-widget";
 const siteUrl = (() => {
@@ -18,4 +21,4 @@ const siteUrl = (() => {
 })();
 
 export const metadata: Metadata = { title: {default:"SEACHOLIC — Ocean-inspired style",template:"%s — SEACHOLIC"}, description:"Discover Seacholic’s ocean-inspired apparel, accessories and everyday pieces.", metadataBase:siteUrl, openGraph:{title:"SEACHOLIC — Ocean-inspired style",description:"Discover the Seacholic collection.",type:"website"} };
-export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body><StoreProvider><PrintroveCatalogueProvider>{children}<ChatWidget/></PrintroveCatalogueProvider></StoreProvider></body></html>; }
+export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body><Suspense fallback={null}><AffiliateAttribution/></Suspense><StoreProvider><PrintroveCatalogueProvider>{children}<ChatWidget/></PrintroveCatalogueProvider></StoreProvider></body></html>; }

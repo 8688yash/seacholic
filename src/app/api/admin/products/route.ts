@@ -1,3 +1,4 @@
+import {affiliateAdminData,reviewAffiliate} from "@/lib/affiliate-admin";
 import {NextResponse} from "next/server";
 import {cookies} from "next/headers";
 import {createServerClient} from "@supabase/ssr";
@@ -26,6 +27,7 @@ async function sourceCatalogue(page=1){
 
 export async function GET(request:Request){
   const access=await authorize();if("error" in access)return access.error;
+  if(new URL(request.url).searchParams.get("affiliate")==="1"){try{return NextResponse.json(await affiliateAdminData(access.db))}catch{return NextResponse.json({error:"Affiliate data is unavailable. Check the database schema."},{status:503})}}
   try{
     const pageParam=Number(new URL(request.url).searchParams.get("page")||"1");const page=Number.isInteger(pageParam)&&pageParam>0?Math.min(1000,pageParam):1;
     const {products:source,printrovePage}=await sourceCatalogue(page);
@@ -51,3 +53,5 @@ export async function POST(request:Request){const access=await authorize();if("e
     try{await access.db.from("admin_audit_log").insert({actor_id:access.user.id,action:"product.save",entity_type:"product",entity_id:id,detail:{name,category,active,price}})}catch{}
     return NextResponse.json({saved:true,product:{...data,active,inventoryCount:inventory}})
   }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Could not save the product. Check the product admin and Printrove price tables."},{status:500})}}
+
+export async function PUT(request:Request){const access=await authorize();if("error" in access)return access.error;try{await reviewAffiliate(access.db,access.user.id,await request.json());return NextResponse.json({ok:true})}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Could not update affiliate."},{status:400})}}
