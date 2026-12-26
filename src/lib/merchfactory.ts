@@ -27,7 +27,7 @@ async function factoryApi<T>(path:string,body?:unknown):Promise<T>{
 function listingDetails():Record<string,ListingDetails>{
   try{const parsed=JSON.parse(process.env.MERCHFACTORY_LISTINGS_JSON||"{}");return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{}}catch{return {}}
 }
-function supplierPrice(source:Record<string,unknown>):number{for(const key of ["selling_price","unit_price","price","base_price","cost","selling_price_inr","price_inr","price_paise"]){const value=Number(source[key]);if(Number.isFinite(value)&&value>0)return key.endsWith("_paise")?value/100:value}return 0}
+function supplierPrice(source:Record<string,unknown>):number{for(const key of ["unit_cost","cost_price","unit_price","cost","base_price","price_paise","price_inr","price","selling_price_inr","selling_price"]){const value=Number(source[key]);if(Number.isFinite(value)&&value>0)return key.endsWith("_paise")?value/100:value}return 0}
 function categoryFor(text:string){if(/bomber|flight jacket/i.test(text))return "Bomber Jacket";if(/jacket|outerwear/i.test(text))return "Jacket";if(/oversized.{0,20}(?:t[ -]?shirt|tee)|(?:t[ -]?shirt|tee).{0,20}oversized/i.test(text))return "Oversized T-Shirt";if(/full[- ]sleeve|long[- ]sleeve/i.test(text))return "Full Sleeve Shirts";if(/hoodie|pullover/i.test(text))return "Hoodie";if(/sweatshirt|crewneck/i.test(text))return "Sweatshirt";if(/polo/i.test(text))return "Polo Shirt";if(/t[ -]?shirt|\btee\b/i.test(text))return "T-Shirt";if(/mobile cover|phone case/i.test(text))return "Mobile Covers";return "Accessories"}
 function localMockupGallery(name:string):string[]{
   const key=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -70,8 +70,8 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
       }while(cursor);
       const details=listingDetails();const configuredPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);const defaultPrice=configuredPrice>0?configuredPrice:1299;
       const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const variantBasePrices=(p.variants||[]).map(supplierPrice).filter(value=>value>0);const providerBase=supplierPrice(p)|| (variantBasePrices.length?Math.min(...variantBasePrices):0);const configuredBase=Number(d.price||defaultPrice);const price=Math.round((providerBase||configuredBase)*2);
-        const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size);
+        const d=details[p.id]||{};const variantBasePrices=(p.variants||[]).map(supplierPrice).filter(value=>value>0);const providerBase=supplierPrice(p)|| (variantBasePrices.length?Math.min(...variantBasePrices):0);const configuredBase=Number(d.price||defaultPrice);const price=Number(((providerBase||configuredBase)*2).toFixed(2));
+        const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size).map(v=>{const cost=supplierPrice(v);return{sku:v.sku,size:v.size,...(cost>0?{price:Number((cost*2).toFixed(2))}:{})}});
         if(p.status!=="active"||!variants.length)return [];
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
         const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
@@ -85,6 +85,9 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
 }
 export function resolveMerchFactoryVariant(product:Product,size?:string){
   return product.merchFactoryVariants?.find(v=>v.size===(size||product.sizes?.[0]))?.sku||null;
+}
+export function merchFactoryVariantPrice(product:Product,size?:string){
+  return product.merchFactoryVariants?.find(v=>v.size===(size||product.sizes?.[0]))?.price??product.price;
 }
 export async function createMerchFactoryOrder(payload:unknown){return factoryApi<{data:FactoryOrder;duplicate:boolean}>("/orders",payload)}
 export async function checkMerchFactoryCatalogue(){
