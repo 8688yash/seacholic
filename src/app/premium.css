@@ -167,6 +167,7 @@ body{background:#f7f5ef;color:var(--ink)}
 .premium-filter-panel label{display:flex;gap:10px;align-items:center;font-size:13px}
 .premium-filter-panel button,.premium-result-count button{border:0;background:transparent;color:#56665e;text-decoration:underline;font-size:12px}
 .premium-result-count{padding:18px 0;font:12px var(--sans);color:#58675f;display:flex;gap:12px;align-items:center}
+.shop-load-more{display:flex;justify-content:center;padding:28px 0 56px}
 .premium-empty{padding:60px 0;text-align:center}
 .premium-empty h2{font:500 35px var(--serif);margin:0}
 .premium-empty p{color:#58675f}

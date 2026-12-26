@@ -104,7 +104,7 @@ export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
 
 export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
  const [search,setSearch]=useState("");const [category,setCategory]=useState("");const [department,setDepartment]=useState("");const [rank,setRank]=useState("");const [collection,setCollection]=useState("");
- const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);
+ const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);const [visibleCount,setVisibleCount]=useState(48);
  useEffect(()=>{const q=new URLSearchParams(window.location.search);setSearch(q.get("q")||"");setCategory(q.get("category")||"");setDepartment(q.get("department")||"");setRank(q.get("rank")||"");setCollection(q.get("collection")||"")},[]);
  const categories=[...new Set(catalogue.map(p=>p.garmentType||p.category).filter(Boolean))].sort();
  const hasDepartment=department&&catalogue.some(p=>p.department===department);
@@ -114,6 +114,7 @@ export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
  if(sort==="Price: low to high")shown=[...shown].sort((a,b)=>a.price-b.price);
  if(sort==="Price: high to low")shown=[...shown].sort((a,b)=>b.price-a.price);
  if(sort==="Name A to Z")shown=[...shown].sort((a,b)=>a.name.localeCompare(b.name));
+ useEffect(()=>{setVisibleCount(48)},[search,category,department,rank,collection,sort,price]);
  function clear(){setSearch("");setCategory("");setDepartment("");setRank("");setCollection("");setPrice("Any price")}
  return <Shell><main className="premium-shop">
   <div className="shop-title-band"><div className="eyebrow">SEACHOLIC / COLLECTION</div><h1>The <i>style collection.</i></h1><p>Discover apparel and accessories inspired by the ocean.</p></div>
@@ -125,8 +126,8 @@ export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
     <label className="shop-sort">Sort <select value={sort} onChange={e=>setSort(e.target.value)}>{["Featured","Price: low to high","Price: high to low","Name A to Z"].map(s=><option key={s}>{s}</option>)}</select></label>
    </div>
    {filters&&<div className="premium-filter-panel"><label>Price <select value={price} onChange={e=>setPrice(e.target.value)}>{["Any price","Under ₹1,000","₹1,000–₹1,999","₹2,000 and above"].map(s=><option key={s}>{s}</option>)}</select></label><button onClick={clear}>Clear filters</button></div>}
-   <div className="premium-result-count">{shown.length} {shown.length===1?"piece":"pieces"}{(collection||department||rank)&&<button onClick={clear}>Clear collection filters</button>}</div>
-   {shown.length?<div className="product-grid">{shown.map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>:<div className="premium-empty"><h2>No pieces found.</h2><p>Try another search or clear your filters.</p><button className="button button-dark" onClick={clear}>Clear filters</button></div>}
+   <div className="premium-result-count">Showing {Math.min(visibleCount,shown.length)} of {shown.length} {shown.length===1?"piece":"pieces"}{(collection||department||rank)&&<button onClick={clear}>Clear collection filters</button>}</div>
+   {shown.length?<><div className="product-grid">{shown.slice(0,visibleCount).map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>{visibleCount<shown.length&&<div className="shop-load-more"><button className="button button-outline" onClick={()=>setVisibleCount(count=>Math.min(count+48,shown.length))}>Show more products · {shown.length-visibleCount} remaining</button></div>}</>:<div className="premium-empty"><h2>No pieces found.</h2><p>Try another search or clear your filters.</p><button className="button button-dark" onClick={clear}>Clear filters</button></div>}
   </div>
  </main></Shell>
 }
