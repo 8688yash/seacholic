@@ -25,11 +25,11 @@ const text=(product:CollectionProduct)=>`${product.name} ${product.category} ${p
 export function collectionForProduct(product:CollectionProduct){
   const current=String(product.collection||"").trim().toLowerCase();
   const exact=storefrontCollections.find(group=>group.name.toLowerCase()===current);
-  if(exact)return exact.name;
   const story=text(product);
   const designCode=story.match(/\bsc2[\s_-]*(rk|oc|er|nv|na|ml|vh|vm|sh|hu|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[1]?.toUpperCase();
   const codedCollection:Record<string,string>={RK:"Rank Collection",OC:"Ocean Collection",ER:"Engine Room Collection",NV:"Navigation Collection",NA:"Navigation Collection",ML:"Seafarer Lifestyle Collection",VH:"Vintage Maritime Collection",VM:"Vintage Maritime Collection",SH:"Sailor Humour",HU:"Sailor Humour",PV:"Port & Voyage Collection",NH:"Nautical Heritage Collection",LH:"Nautical Heritage Collection",LE:"Limited Edition Drops",LD:"Limited Edition Drops"};
   if(designCode&&codedCollection[designCode])return codedCollection[designCode];
+  if(exact)return exact.name;
   const matches:[RegExp,string][]=[
     [/\b(limited edition|limited drop|seasonal|exclusive drop|drop \d{2,})\b/,"Limited Edition Drops"],
     [/\b(little mariner|kids|child|children|youth)\b/,"Little Mariners Collection"],
