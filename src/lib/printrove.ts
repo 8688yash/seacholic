@@ -83,6 +83,18 @@ export async function getPrintroveAdminCatalogueProducts():Promise<PrintroveProd
   return result;
 }
 
+let catalogueProbe:{at:number;result:Record<string,unknown>}|null=null;
+export async function getPrintroveCatalogueProbe():Promise<Record<string,unknown>>{
+  if(catalogueProbe&&Date.now()-catalogueProbe.at<60_000)return catalogueProbe.result;
+  if(!process.env.PRINTROVE_ACCESS_TOKEN)return{configured:false,reachable:false,message:"Printrove access token is missing."};
+  try{
+    const first=await api<{products?:ApiProduct[];meta?:{last_page?:number}}>("/external/products?page=1&per_page=20");
+    const list=Array.isArray(first.products)?first.products:[];
+    const result={configured:true,reachable:true,firstPageProducts:list.length,pages:Number(first.meta?.last_page||0),productsWithVariants:list.filter(p=>Array.isArray(p.variants)&&p.variants.some(v=>Number.isInteger(v.id))).length,activeVariantsOnFirstPage:list.reduce((sum,p)=>sum+(p.variants||[]).filter(v=>v.is_active!==false).length,0)};
+    catalogueProbe={at:Date.now(),result};return result;
+  }catch(error){const result={configured:true,reachable:false,message:error instanceof Error?error.message:"Printrove catalogue request failed."};catalogueProbe={at:Date.now(),result};return result}
+}
+
 async function savedRetailPrices(){const local=retailPrices();if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return local;try{const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("printrove_variant_prices").select("variant_id,retail_price_paise");if(error)throw error;for(const row of data||[]){const price=Number(row.retail_price_paise)/100;if(price>0)local[String(row.variant_id)]=price}return local}catch(error){console.error("Printrove admin prices unavailable:",error instanceof Error?error.message:"unknown error");return local}}
 
 let catalogueCache:PrintroveProduct[]=[];let catalogueCachedAt=0;let catalogueRequest:Promise<PrintroveProduct[]>|null=null;
