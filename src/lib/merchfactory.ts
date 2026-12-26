@@ -1,7 +1,8 @@
 import type {Product} from "@/data/products";
 import mockupManifest from "./merchfactory-mockups.json";
 
-type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:Array<{sku:string;size:string}>;[key:string]:unknown};
+type FactoryVariant={sku:string;size:string;[key:string]:unknown};
+type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:FactoryVariant[];[key:string]:unknown};
 type FactoryOrder={id:string;order_ref:string;status:string;shipping?:{awb?:string|null;tracking_url?:string|null}};
 type Page={data:FactoryProduct[];has_more:boolean;next_cursor:string|null};
 type ListingDetails={image?:string;price?:number;category?:string;description?:string};
@@ -26,6 +27,7 @@ async function factoryApi<T>(path:string,body?:unknown):Promise<T>{
 function listingDetails():Record<string,ListingDetails>{
   try{const parsed=JSON.parse(process.env.MERCHFACTORY_LISTINGS_JSON||"{}");return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{}}catch{return {}}
 }
+function supplierPrice(source:Record<string,unknown>):number{for(const key of ["selling_price","unit_price","price","base_price","cost","selling_price_inr","price_inr","price_paise"]){const value=Number(source[key]);if(Number.isFinite(value)&&value>0)return key.endsWith("_paise")?value/100:value}return 0}
 function categoryFor(text:string){if(/bomber|flight jacket/i.test(text))return "Bomber Jacket";if(/jacket|outerwear/i.test(text))return "Jacket";if(/oversized.{0,20}(?:t[ -]?shirt|tee)|(?:t[ -]?shirt|tee).{0,20}oversized/i.test(text))return "Oversized T-Shirt";if(/full[- ]sleeve|long[- ]sleeve/i.test(text))return "Full Sleeve Shirts";if(/hoodie|pullover/i.test(text))return "Hoodie";if(/sweatshirt|crewneck/i.test(text))return "Sweatshirt";if(/polo/i.test(text))return "Polo Shirt";if(/t[ -]?shirt|\btee\b/i.test(text))return "T-Shirt";if(/mobile cover|phone case/i.test(text))return "Mobile Covers";return "Accessories"}
 function localMockupGallery(name:string):string[]{
   const key=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -68,7 +70,7 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
       }while(cursor);
       const details=listingDetails();const configuredPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);const defaultPrice=configuredPrice>0?configuredPrice:1299;
       const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const price=Number(d.price||defaultPrice);
+        const d=details[p.id]||{};const variantBasePrices=(p.variants||[]).map(supplierPrice).filter(value=>value>0);const providerBase=supplierPrice(p)|| (variantBasePrices.length?Math.min(...variantBasePrices):0);const configuredBase=Number(d.price||defaultPrice);const price=Math.round((providerBase||configuredBase)*2);
         const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size);
         if(p.status!=="active"||!variants.length)return [];
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));

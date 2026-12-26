@@ -27,15 +27,18 @@ export function collectionForProduct(product:CollectionProduct){
   const exact=storefrontCollections.find(group=>group.name.toLowerCase()===current);
   if(exact)return exact.name;
   const story=text(product);
+  const designCode=story.match(/\bsc2[\s_-]*(rk|oc|er|nv|na|ml|vh|vm|sh|hu|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[1]?.toUpperCase();
+  const codedCollection:Record<string,string>={RK:"Rank Collection",OC:"Ocean Collection",ER:"Engine Room Collection",NV:"Navigation Collection",NA:"Navigation Collection",ML:"Seafarer Lifestyle Collection",VH:"Vintage Maritime Collection",VM:"Vintage Maritime Collection",SH:"Sailor Humour",HU:"Sailor Humour",PV:"Port & Voyage Collection",NH:"Nautical Heritage Collection",LH:"Nautical Heritage Collection",LE:"Limited Edition Drops",LD:"Limited Edition Drops"};
+  if(designCode&&codedCollection[designCode])return codedCollection[designCode];
   const matches:[RegExp,string][]=[
-    [/\b(limited edition|limited drop|seasonal|exclusive drop)\b/,"Limited Edition Drops"],
+    [/\b(limited edition|limited drop|seasonal|exclusive drop|drop \d{2,})\b/,"Limited Edition Drops"],
     [/\b(little mariner|kids|child|children|youth)\b/,"Little Mariners Collection"],
     [/\b(family|matching|parent|mom|mum|dad)\b/,"Family of Mariners Collection"],
     [/\b(port|voyage|coordinate|coordinates|sea route|itinerary)\b/,"Port & Voyage Collection"],
     [/\b(minimal|small chest|subtle|embroidered)\b/,"Minimalist Marine Collection"],
     [/\b(vintage|retro|heritage|classic badge)\b/,"Vintage Maritime Collection"],
     [/\b(humou?r|funny|joke|meme|laugh|pun|sarcasm)\b/,"Sailor Humour"],
-    [/\b(engine|engineering|propeller|machinery|blueprint|engineer)\b/,"Engine Room Collection"],
+    [/\b(engine|engineering|propeller|machinery|blueprint|engineer|engine room|motor|turbine)\b/,"Engine Room Collection"],
     [/\b(navigation|compass|radar|ecdis|nautical chart|chart|colreg)\b/,"Navigation Collection"],
     [/\b(ranks?|sc[- ]?rk|deck officer|captain|master|cadet|chief officer|second officer|third officer|fourth engineer|electro-technical|eto|bosun)\b/,"Rank Collection"],
     [/\b(merchant navy|seafarer|sailor|ship life|life at sea|maritime identity)\b/,"Merchant Navy Collection"],
