@@ -26,7 +26,7 @@ async function factoryApi<T>(path:string,body?:unknown):Promise<T>{
 function listingDetails():Record<string,ListingDetails>{
   try{const parsed=JSON.parse(process.env.MERCHFACTORY_LISTINGS_JSON||"{}");return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{}}catch{return {}}
 }
-function categoryFor(text:string){if(/hoodie|sweatshirt/i.test(text))return "Hoodie";if(/t[ -]?shirt|\btee\b/i.test(text))return "T-Shirt";if(/polo/i.test(text))return "Polo Shirt";return "Apparel"}
+function categoryFor(text:string){if(/bomber|flight jacket/i.test(text))return "Bomber Jacket";if(/jacket|outerwear/i.test(text))return "Jacket";if(/oversized.{0,20}(?:t[ -]?shirt|tee)|(?:t[ -]?shirt|tee).{0,20}oversized/i.test(text))return "Oversized T-Shirt";if(/full[- ]sleeve|long[- ]sleeve/i.test(text))return "Full Sleeve Shirts";if(/hoodie|pullover/i.test(text))return "Hoodie";if(/sweatshirt|crewneck/i.test(text))return "Sweatshirt";if(/polo/i.test(text))return "Polo Shirt";if(/t[ -]?shirt|\btee\b/i.test(text))return "T-Shirt";if(/mobile cover|phone case/i.test(text))return "Mobile Covers";return "Accessories"}
 function localMockupGallery(name:string):string[]{
   const key=name.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const views=localMockups.get(key);
@@ -74,7 +74,7 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
         const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
         const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
         const color=p.color||"Standard";
-        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
+        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",department:"All Crew",audience:"All" as const,rank:/rank|cadet|captain|officer|engineer|bosun/i.test(p.name)?p.name:"All Crew",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
       });
       cached={at:Date.now(),products};return products;
     }catch(error){console.error("Merch Factory catalogue unavailable:",error instanceof Error?error.message:"Unknown error");return cached?.products||[]}

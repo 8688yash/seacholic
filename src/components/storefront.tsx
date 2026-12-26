@@ -10,7 +10,13 @@ function matchesStyleCategory(product:Product,requested:string){
  if(requested==="Accessories")return /accessor|drinkware|bags? & carry|headwear|wall art|stationery|home & living/.test(type)||/\b(accessor|cap|hat|mug|bottle|tote|bag|poster|notebook|phone case|mobile cover)\b/.test(details);
  if(requested==="Mobile Covers")return /mobile (?:covers?|cases?)|phone (?:covers?|cases?)|smartphone cases?|cell phone cases?/.test(details);
  if(requested==="Full Sleeve Shirts")return /full[- ]sleeve|long[- ]sleeve/.test(details);
- return type===requested.toLowerCase();
+ const normalized=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/s$/," ").trim();
+ if(normalized(type)===normalized(requested))return true;
+ if(["T-Shirt","T-Shirts"].includes(requested))return /^shirts?$/.test(type)||(/\b(t[ -]?shirt|tee|jersey|tank top)\b/.test(details)&&!/hoodie|sweatshirt/.test(details));
+ if(requested==="Hoodie")return /hoodie|pullover/.test(details);
+ if(requested==="Sweatshirt")return /sweatshirt|crewneck/.test(details);
+ if(requested==="Jacket")return /jacket|outerwear/.test(details);
+ return false;
 }
 export function Header(){
  const {count,setCartOpen}=useStore();const [menu,setMenu]=useState(false);const [search,setSearch]=useState(false);const [shopMenu,setShopMenu]=useState(false);
@@ -104,19 +110,21 @@ export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
 
 export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
  const [search,setSearch]=useState("");const [category,setCategory]=useState("");const [department,setDepartment]=useState("");const [rank,setRank]=useState("");const [collection,setCollection]=useState("");
- const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);const [visibleCount,setVisibleCount]=useState(48);const [extraCatalogue,setExtraCatalogue]=useState<Product[]>([]);const [cataloguePage,setCataloguePage]=useState(1);const [hasMorePrintrove,setHasMorePrintrove]=useState(false);const [loadingMore,setLoadingMore]=useState(false);const [loadError,setLoadError]=useState("");const allCatalogue=useMemo(()=>[...catalogue,...extraCatalogue],[catalogue,extraCatalogue]);
+ const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);const [visibleCount,setVisibleCount]=useState(200);const [extraCatalogue,setExtraCatalogue]=useState<Product[]>([]);const [cataloguePage,setCataloguePage]=useState(1);const [hasMorePrintrove,setHasMorePrintrove]=useState(false);const [loadingMore,setLoadingMore]=useState(false);const [loadError,setLoadError]=useState("");const allCatalogue=useMemo(()=>[...catalogue,...extraCatalogue],[catalogue,extraCatalogue]);
  useEffect(()=>{const q=new URLSearchParams(window.location.search);setSearch(q.get("q")||"");setCategory(q.get("category")||"");setDepartment(q.get("department")||"");setRank(q.get("rank")||"");setCollection(q.get("collection")||"")},[]);
  useEffect(()=>{setHasMorePrintrove(catalogue.some(product=>product.provider==="printrove"))},[catalogue]);
- const categories=[...new Set(allCatalogue.map(p=>p.garmentType||p.category).filter(Boolean))].sort();
- const hasDepartment=department&&allCatalogue.some(p=>p.department===department);
- let shown=allCatalogue.filter(p=>(!category||matchesStyleCategory(p,category))&&(!collection||collectionForProduct(p)===collection)&&(!department||!hasDepartment||p.department===department||p.department==="All Crew")&&(!rank||p.rank===rank||p.rank==="All Crew")&&
+ const categories=["T-Shirt","Oversized T-Shirt","Polo Shirt","Hoodie","Sweatshirt","Full Sleeve Shirts","Jacket","Bomber Jacket","Accessories","Mobile Covers"];
+ let shown=allCatalogue.filter(p=>(!category||matchesStyleCategory(p,category))&&(!collection||collectionForProduct(p)===collection)&&(!department||p.audience===department||p.audience==="All"||!p.audience)&&(!rank||p.rank===rank||p.rank==="All Crew")&&
   (p.name+" "+p.category+" "+p.collection+" "+(p.rank||"")).toLowerCase().includes(search.toLowerCase())&&
   (price==="Any price"||(price==="Under ₹1,000"&&p.price<1000)||(price==="₹1,000–₹1,999"&&p.price>=1000&&p.price<2000)||(price==="₹2,000 and above"&&p.price>=2000)));
  if(sort==="Price: low to high")shown=[...shown].sort((a,b)=>a.price-b.price);
  if(sort==="Price: high to low")shown=[...shown].sort((a,b)=>b.price-a.price);
  if(sort==="Name A to Z")shown=[...shown].sort((a,b)=>a.name.localeCompare(b.name));
- useEffect(()=>{setVisibleCount(48)},[search,category,department,rank,collection,sort,price]);
- async function loadMore(){if(loadingMore)return;if(visibleCount<shown.length){setVisibleCount(count=>count+48);return}if(!hasMorePrintrove)return;setLoadingMore(true);setLoadError("");try{const nextPage=cataloguePage+1;const response=await fetch(`/api/catalogue/printrove?page=${nextPage}`,{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Printrove catalogue could not be loaded.");const products=(data.products||[]) as Product[];setExtraCatalogue(current=>[...current,...products.filter(product=>!current.some(item=>item.id===product.id)&&!catalogue.some(item=>item.id===product.id))]);setCataloguePage(Number(data.page)||nextPage);setHasMorePrintrove(nextPage<Number(data.pages||nextPage));setVisibleCount(count=>count+48);if(!products.length&&nextPage>=Number(data.pages||nextPage))setHasMorePrintrove(false)}catch(error){setLoadError(error instanceof Error?error.message:"Printrove catalogue could not be loaded.")}finally{setLoadingMore(false)}}
+ const targetCount=search?200:(category||collection||department||rank?100:200);
+ useEffect(()=>{setVisibleCount(targetCount)},[search,category,department,rank,collection,sort,price,targetCount]);
+ async function fetchNextPage(){if(loadingMore||!hasMorePrintrove)return false;setLoadingMore(true);setLoadError("");try{const nextPage=cataloguePage+1;const response=await fetch(`/api/catalogue/printrove?page=${nextPage}`,{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue products could not be loaded.");const pageProducts=(data.products||[]) as Product[];setExtraCatalogue(current=>[...current,...pageProducts.filter(product=>!current.some(item=>item.id===product.id)&&!catalogue.some(item=>item.id===product.id))]);setCataloguePage(Number(data.page)||nextPage);setHasMorePrintrove(nextPage<Number(data.pages||nextPage));return true}catch(error){setLoadError(error instanceof Error?error.message:"Catalogue products could not be loaded.");return false}finally{setLoadingMore(false)}}
+ useEffect(()=>{if(loadingMore||!hasMorePrintrove||shown.length>=targetCount)return;void fetchNextPage()},[shown.length,targetCount,loadingMore,hasMorePrintrove,cataloguePage]);
+ async function loadMore(){if(loadingMore)return;if(visibleCount<shown.length){setVisibleCount(count=>count+100);return}await fetchNextPage();setVisibleCount(count=>count+100)}
  function clear(){setSearch("");setCategory("");setDepartment("");setRank("");setCollection("");setPrice("Any price")}
  return <Shell><main className="premium-shop">
   <div className="shop-title-band"><div className="eyebrow">SEACHOLIC / COLLECTION</div><h1>The <i>style collection.</i></h1><p>Discover apparel and accessories inspired by the ocean.</p></div>

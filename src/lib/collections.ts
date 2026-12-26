@@ -37,7 +37,7 @@ export function collectionForProduct(product:CollectionProduct){
     [/\b(humou?r|funny|joke|meme|laugh|pun|sarcasm)\b/,"Sailor Humour"],
     [/\b(engine|engineering|propeller|machinery|blueprint|engineer)\b/,"Engine Room Collection"],
     [/\b(navigation|compass|radar|ecdis|nautical chart|chart|colreg)\b/,"Navigation Collection"],
-    [/\b(rank|deck officer|captain|master|cadet|chief officer|second officer|third officer|fourth engineer|electro-technical|eto|bosun)\b/,"Rank Collection"],
+    [/\b(ranks?|sc[- ]?rk|deck officer|captain|master|cadet|chief officer|second officer|third officer|fourth engineer|electro-technical|eto|bosun)\b/,"Rank Collection"],
     [/\b(merchant navy|seafarer|sailor|ship life|life at sea|maritime identity)\b/,"Merchant Navy Collection"],
     [/\b(anchor|lighthouse|rope|knot|nautical heritage|nautical emblem)\b/,"Nautical Heritage Collection"],
     [/\b(streetwear|oversized|back print|sleeve insignia|graphic tee)\b/,"Maritime Streetwear Collection"],
