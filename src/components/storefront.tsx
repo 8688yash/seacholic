@@ -32,6 +32,7 @@ export function Header(){
    <Link href="/about" onClick={()=>{setMenu(false);setShopMenu(false)}}>Our story</Link>
    <Link href="/offers" onClick={()=>{setMenu(false);setShopMenu(false)}}>Offers</Link>
    <Link href="/contact" onClick={()=>{setMenu(false);setShopMenu(false)}}>Contact</Link>
+   <Link className="mobile-menu-account" href="/account" onClick={()=>{setMenu(false);setShopMenu(false)}}>Sign in / Create account</Link>
   </nav>
   <div className="header-actions">
    <button className="icon-button" aria-label={search?"Close search":"Open search"} aria-expanded={search} onClick={()=>{setSearch(!search);setMenu(false);setShopMenu(false)}}>{search?<X size={20}/>:<Search size={20}/>}</button>

@@ -24,6 +24,7 @@ body{background:#f7f5ef;color:var(--ink)}
 .premium-header .header-actions{gap:clamp(12px,1.5vw,24px)}
 .premium-header .icon-button{color:var(--ink)}
 .premium-header .account-link{display:flex;align-items:center;gap:6px}
+.mobile-menu-account{display:none}
 .premium-header .account-link svg{display:none}
 .fulfilment-retries{margin-top:25px;text-align:left}
 .fulfilment-retries h2{font-size:18px}
@@ -177,6 +178,7 @@ body{background:#f7f5ef;color:var(--ink)}
  .premium-header .nav{display:none;position:absolute;top:100%;left:0;right:0;background:#fbfaf6;padding:20px 24px;box-shadow:0 12px 18px #10202615}
  .premium-header .nav.nav-open{display:flex;flex-direction:column;align-items:flex-start;gap:0}
  .premium-header .nav a{padding:12px 0;width:100%;border-bottom:1px solid var(--line)}
+ .premium-header .nav .mobile-menu-account{display:block;color:#24616b;font-weight:700}
  .premium-header .menu-button{display:flex}
  .premium-header .nav-shop-trigger{padding:12px 0;width:100%;justify-content:space-between;border-bottom:1px solid var(--line)}
  .premium-header:has(.premium-mega) .nav.nav-open{display:none}
