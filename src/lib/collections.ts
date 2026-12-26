@@ -6,6 +6,9 @@ export const storefrontCollections=[
   {name:"Engine Room Collection",description:"For the people and machinery that keep a ship moving.",image:"/collections/engine-room-collection.webp"},
   {name:"Navigation Collection",description:"Charts, compasses and the art of finding your way.",image:"/collections/navigation-collection.webp"},
   {name:"Merchant Navy Collection",description:"The identity, stories and pride of life at sea.",image:"/collections/nautical-collection.webp"},
+  {name:"Maritime Quotes & Typography",description:"Words, phrases and type made for life at sea.",image:undefined},
+  {name:"Ship & Navigation Collection",description:"Vessels, navigation and the craft of finding your way.",image:"/collections/navigation-collection.webp"},
+  {name:"Marine Life Collection",description:"Whales, sea creatures and the life beneath the surface.",image:"/collections/ocean-collection.webp"},
   {name:"Nautical Heritage Collection",description:"Anchors, lighthouses and timeless maritime emblems.",image:"/collections/nautical-heritage.webp"},
   {name:"Seafarer Lifestyle Collection",description:"A life shaped by watches, voyages and homecomings.",image:"/collections/seafarer-lifestyle-collection.webp"},
   {name:"Sailing & Adventure Collection",description:"For ocean lovers, explorers and those who sail farther.",image:"/collections/sailing-and-adventure.webp"},
@@ -19,16 +22,17 @@ export const storefrontCollections=[
   {name:"Limited Edition Drops",description:"Small seasonal edits and special releases.",image:undefined},
 ] as const;
 
-type CollectionProduct=Pick<Product,"name"|"category"|"collection"|"department"|"rank"|"description">;
+type CollectionProduct=Pick<Product,"name"|"category"|"collection"|"collections"|"department"|"rank"|"description"|"designCode">;
 const text=(product:CollectionProduct)=>`${product.name} ${product.category} ${product.collection} ${product.department||""} ${product.rank||""} ${product.description}`.toLowerCase();
 
 export function collectionForProduct(product:CollectionProduct){
   const current=String(product.collection||"").trim().toLowerCase();
   const exact=storefrontCollections.find(group=>group.name.toLowerCase()===current);
   const story=text(product);
-  const designCode=story.match(/\bsc2[\s_-]*(rk|oc|er|nv|na|ml|vh|vm|sh|hu|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[1]?.toUpperCase();
-  const codedCollection:Record<string,string>={RK:"Rank Collection",OC:"Ocean Collection",ER:"Engine Room Collection",NV:"Navigation Collection",NA:"Navigation Collection",ML:"Seafarer Lifestyle Collection",VH:"Vintage Maritime Collection",VM:"Vintage Maritime Collection",SH:"Sailor Humour",HU:"Sailor Humour",PV:"Port & Voyage Collection",NH:"Nautical Heritage Collection",LH:"Nautical Heritage Collection",LE:"Limited Edition Drops",LD:"Limited Edition Drops"};
-  if(designCode&&codedCollection[designCode])return codedCollection[designCode];
+  const designCode=(product.designCode||story.match(/\bsc2[\s_-]*(rk|oc|ty|er|nv|na|ml|vh|vm|sh|hm|hu|lx|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-");
+  const designFamily=designCode.match(/^SC2-([A-Z]{2})-(\d{3})$/)?.[1]||designCode;
+  const codedCollection:Record<string,string>={RK:"Rank Collection",OC:"Ocean Collection",TY:"Maritime Quotes & Typography",ER:"Engine Room Collection",NV:"Navigation Collection",NA:"Navigation Collection",ML:"Marine Life Collection",VH:"Vintage Maritime Collection",VM:"Vintage Maritime Collection",SH:"Ship & Navigation Collection",HM:"Sailor Humour",HU:"Sailor Humour",LX:"Minimalist Marine Collection",PV:"Port & Voyage Collection",NH:"Nautical Heritage Collection",LH:"Nautical Heritage Collection",LE:"Limited Edition Drops",LD:"Limited Edition Drops"};
+  if(designFamily&&codedCollection[designFamily])return codedCollection[designFamily];
   if(exact)return exact.name;
   const matches:[RegExp,string][]=[
     [/\b(limited edition|limited drop|seasonal|exclusive drop|drop \d{2,})\b/,"Limited Edition Drops"],
@@ -50,4 +54,9 @@ export function collectionForProduct(product:CollectionProduct){
   ];
   for(const [pattern,name] of matches)if(pattern.test(story))return name;
   return "Merchant Navy Collection";
+}
+
+export function collectionsForProduct(product:CollectionProduct){
+  const primary=collectionForProduct(product);const code=(product.designCode||text(product).match(/\bsc2[\s_-]*[a-z]{2}[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-");const rankNumber=code.match(/^SC2-RK-(\d{3})$/)?.[1];const index=Number(rankNumber);
+  const inferred=primary==="Rank Collection"&&index>=6&&index<=12?[primary,"Engine Room Collection"]:[primary];return [...new Set([...inferred,...(product.collections||[])])];
 }
