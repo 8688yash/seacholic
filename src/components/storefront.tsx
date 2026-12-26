@@ -108,7 +108,7 @@ export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
 export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
  const [search,setSearch]=useState("");const [category,setCategory]=useState("");const [department,setDepartment]=useState("");const [rank,setRank]=useState("");const [collection,setCollection]=useState("");
  const [sort,setSort]=useState("Featured");const [price,setPrice]=useState("Any price");const [filters,setFilters]=useState(false);
- const [visibleCount,setVisibleCount]=useState(200);
+ const [visibleCount,setVisibleCount]=useState(100);
  useEffect(()=>{const q=new URLSearchParams(window.location.search);setSearch(q.get("q")||"");setCategory(q.get("category")||"");setDepartment(q.get("department")||"");setRank(q.get("rank")||"");setCollection(q.get("collection")?visibleCollection(q.get("collection")!):"")},[]);
  const allCatalogue=catalogue;
  const categories=shopCategories;
