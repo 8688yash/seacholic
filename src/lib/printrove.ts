@@ -1,3 +1,5 @@
+import printroveSnapshot from "@/data/printrove-catalogue.json";
+import {unstable_cache} from "next/cache";
 import {createClient} from "@supabase/supabase-js";
 import type {Product,PrintroveVariant} from "@/data/products";import {formatProductDescription} from "@/lib/product-content";import {collectionForProduct} from "@/lib/collections";
 
@@ -82,7 +84,7 @@ function mapPrintroveProduct(p:ApiProduct,defaultRetail:number):PrintroveProduct
   return{id:`printrove-${p.id}`,slug:`${slug(baseName)}-${p.id}`,name:shop.name,category:shop.garmentType,garmentType:shop.garmentType,department:shop.department,rank:shop.rank,designCode,collection,collections,price:Math.min(...variants.map(v=>v.price)),audience,color:colors[0],colors,sizes:sizes.length?sizes:undefined,image:first.image||"/editorial/category-tshirt.png",tag:"Printrove · Made to order",description,material:p.print_type||"Printrove made-to-order",rating:0,provider:"printrove",printroveProductId:p.id,printroveVariants:variants.map(x=>({variantId:x.v.id,sku:x.v.sku||"",color:x.color,size:x.size,price:x.price,image:x.image,images:x.images}))};
 }
 
-export async function getPrintroveProductPage(page=1):Promise<{products:PrintroveProduct[];page:number;pages:number;totalProducts:number|null}>{
+async function fetchPrintroveProductPage(page=1):Promise<{products:PrintroveProduct[];page:number;pages:number;totalProducts:number|null}>{
   if(!process.env.PRINTROVE_ACCESS_TOKEN)return{products:[],page,pages:0,totalProducts:null};
   const safePage=Math.max(1,Math.floor(page));const cached=printrovePageCache.get(safePage);if(cached&&Date.now()-cached.at<5*60*1000)return{products:cached.products,page:safePage,pages:cached.pages,totalProducts:cached.pages*20};
   const first=await api<{products?:ApiProduct[];meta?:{last_page?:number;total?:number}}>(`/external/products?page=${safePage}&per_page=20`);const rows=Array.isArray(first.products)?first.products:[];const pages=Math.max(1,Number(first.meta?.last_page||safePage));const hydrated=[...rows];let next=0;
@@ -91,6 +93,20 @@ export async function getPrintroveProductPage(page=1):Promise<{products:Printrov
   printrovePageCache.set(safePage,{at:Date.now(),products,pages});return{products,page:safePage,pages,totalProducts:Number.isFinite(Number(first.meta?.total))?Number(first.meta?.total):null};
 }
 
+type PrintrovePageResult=Awaited<ReturnType<typeof fetchPrintroveProductPage>>;
+const pageRequests=new Map<number,Promise<PrintrovePageResult>>();
+const cachedFetchPrintrovePage=unstable_cache(fetchPrintroveProductPage,["seacholic-printrove-page-v1"],{revalidate:300});
+export function getPrintroveProductPage(page=1):Promise<PrintrovePageResult>{
+  const safePage=Math.max(1,Math.floor(page));
+  const existing=pageRequests.get(safePage);if(existing)return existing;
+  const request=cachedFetchPrintrovePage(safePage).finally(()=>pageRequests.delete(safePage));
+  pageRequests.set(safePage,request);return request;
+}
+
+export function getBundledPrintroveProducts():PrintroveProduct[]{
+  const price=Math.max(1,Number(process.env.PRINTROVE_DEFAULT_RETAIL_PRICE||1299));
+  return (printroveSnapshot as unknown as ApiProduct[]).map(p=>mapPrintroveProduct(p,price)).filter((p):p is PrintroveProduct=>Boolean(p));
+}
 export async function getPrintroveAdminCatalogueProducts():Promise<PrintroveProduct[]>{return(await getPrintroveProductPage(1)).products}
 export async function getPrintroveProductById(productId:string):Promise<PrintroveProduct|null>{if(!process.env.PRINTROVE_ACCESS_TOKEN)return null;const match=productId.match(/(?:^|-)printrove-(\d+)$/)||productId.match(/^(\d+)$/);const id=Number(match?.[1]);if(!Number.isInteger(id)||id<=0)return null;const cached=[...printrovePageCache.values()].flatMap(page=>page.products).find(product=>product.printroveProductId===id);if(cached)return cached;const detail=await api<{product?:ApiProduct}>(`/external/products/${id}`);if(!detail.product)return null;return mapPrintroveProduct(detail.product,Math.max(1,Number(process.env.PRINTROVE_DEFAULT_RETAIL_PRICE||1299)))}
 
@@ -109,7 +125,7 @@ export async function getPrintroveCatalogueProbe():Promise<Record<string,unknown
 async function savedRetailPrices(){const local=retailPrices();if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return local;try{const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("printrove_variant_prices").select("variant_id,retail_price_paise");if(error)throw error;for(const row of data||[]){const price=Number(row.retail_price_paise)/100;if(price>0)local[String(row.variant_id)]=price}return local}catch(error){console.error("Printrove admin prices unavailable:",error instanceof Error?error.message:"unknown error");return local}}
 
 let catalogueCache:PrintroveProduct[]=[];let catalogueCachedAt=0;let catalogueRequest:Promise<PrintroveProduct[]>|null=null;
-export async function getPrintroveStorefrontProducts():Promise<PrintroveProduct[]>{if(!process.env.PRINTROVE_ACCESS_TOKEN)return[];if(catalogueCache.length&&Date.now()-catalogueCachedAt<5*60*1000)return catalogueCache;if(catalogueRequest)return catalogueRequest;catalogueRequest=(async()=>{try{const result=await getPrintroveAdminCatalogueProducts();if(result.length){catalogueCache=result;catalogueCachedAt=Date.now()}console.info("Printrove catalogue sync",{storefrontProducts:result.length});return catalogueCache}catch(error){console.error("Printrove catalogue unavailable:",error instanceof Error?error.message:"unknown error");return catalogueCache}finally{catalogueRequest=null}})();return catalogueRequest}
+export async function getPrintroveStorefrontProducts():Promise<PrintroveProduct[]>{const bundled=getBundledPrintroveProducts();if(bundled.length)return bundled;if(!process.env.PRINTROVE_ACCESS_TOKEN)return[];if(catalogueCache.length&&Date.now()-catalogueCachedAt<5*60*1000)return catalogueCache;if(catalogueRequest)return catalogueRequest;catalogueRequest=(async()=>{try{const result=await getPrintroveAdminCatalogueProducts();if(result.length){catalogueCache=result;catalogueCachedAt=Date.now()}console.info("Printrove catalogue sync",{storefrontProducts:result.length});return catalogueCache}catch(error){console.error("Printrove catalogue unavailable:",error instanceof Error?error.message:"unknown error");return catalogueCache}finally{catalogueRequest=null}})();return catalogueRequest}
 
 export async function resolvePrintroveVariant(productId:string,size?:string,color?:string){const products=await getPrintroveStorefrontProducts();const product=products.find(p=>p.id===productId);if(!product)return null;const variant=product.printroveVariants.find(v=>v.color===(color||product.colors?.[0])&&v.size===(size||product.sizes?.[0]||"ONE SIZE"));if(!variant)return null;return{product,variantId:variant.variantId,sku:variant.sku,size:variant.size,color:variant.color,price:variant.price,image:variant.image}}
 export async function getPrintroveAdminVariants(){if(!process.env.PRINTROVE_ACCESS_TOKEN)return[];const prices=await savedRetailPrices();const products=await getPrintroveLibraryProducts();return products.flatMap(p=>(p.variants||[]).filter(v=>v.is_active!==false).map(v=>({variantId:String(v.id),productId:p.id,productName:p.name||p.product?.name||"Printrove product",color:v.product?.color||"Standard",size:v.product?.size||"ONE SIZE",sku:v.sku||"",price:Number(prices[String(v.id)]||prices[v.sku||""]||v.selling_price||0),image:v.mockup?.front_mockup||v.mockup?.front_mockup_thumbnail||v.mockup?.back_mockup||v.mockup?.back_mockup_thumbnail||""}))).sort((a,b)=>a.productName.localeCompare(b.productName)||a.color.localeCompare(b.color)||a.size.localeCompare(b.size))}

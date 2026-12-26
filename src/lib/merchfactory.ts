@@ -1,3 +1,5 @@
+import factoryStorefront from "@/data/merchfactory-storefront.json";
+import factorySnapshot from "@/data/merchfactory-catalogue.json";
 import type {Product} from "@/data/products";
 import mockupManifest from "./merchfactory-mockups.json";
 
@@ -55,9 +57,23 @@ function merchFactoryMockups(product:FactoryProduct,listing:ListingDetails):stri
   visit(listing,"listing");visit(product);
   return found.slice(0,8);
 }
+function mapFactoryProducts(all:FactoryProduct[]):Product[]{
+      const details=listingDetails();const costs=supplierCosts();const configuredPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);const defaultPrice=configuredPrice>0?configuredPrice:1299;
+      return all.flatMap(p=>{
+        const d=details[p.id]||{};const configuredCost=Number(costs[p.id]||0);const variantBasePrices=(p.variants||[]).map(supplierPrice).filter(value=>value>0);const providerBase=configuredCost||supplierPrice(p)|| (variantBasePrices.length?Math.min(...variantBasePrices):0);const configuredBase=Number(d.price||defaultPrice);const price=Number(((providerBase||configuredBase)*2).toFixed(2));
+        const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size).map(v=>{const cost=configuredCost||supplierPrice(v);return{sku:v.sku,size:v.size,...(cost>0?{price:Number((cost*2).toFixed(2))}:{})}});
+        if(p.status!=="active"||!variants.length)return [];
+        const category=String(d.category||categoryFor(`${p.name.replace(/_/g," ")} ${p.base_product||""}`));
+        const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
+        const color=p.color||"Standard";
+        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",department:"All Crew",audience:"All" as const,rank:/rank|cadet|captain|officer|engineer|bosun/i.test(p.name)?p.name:"All Crew",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
+      });
+}
 let cached:{at:number;products:Product[]}|null=null;
 let pending:Promise<Product[]>|null=null;
 export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
+  if(factorySnapshot.length)return mapFactoryProducts(factorySnapshot as unknown as FactoryProduct[]);
+  if(factoryStorefront.length)return factoryStorefront as unknown as Product[];
   if(!process.env.MERCHFACTORY_API_KEY)return [];
   if(cached&&Date.now()-cached.at<15000)return cached.products;
   if(pending)return pending;
@@ -71,16 +87,7 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
         all.push(...page.data);cursor=page.has_more&&page.next_cursor?page.next_cursor:undefined;
         if(cursor&&seen.has(cursor))throw new Error("Repeated Merch Factory cursor.");if(cursor)seen.add(cursor);
       }while(cursor);
-      const details=listingDetails();const costs=supplierCosts();const configuredPrice=Number(process.env.MERCHFACTORY_DEFAULT_PRICE||0);const defaultPrice=configuredPrice>0?configuredPrice:1299;
-      const products:Product[]=all.flatMap(p=>{
-        const d=details[p.id]||{};const configuredCost=Number(costs[p.id]||0);const variantBasePrices=(p.variants||[]).map(supplierPrice).filter(value=>value>0);const providerBase=configuredCost||supplierPrice(p)|| (variantBasePrices.length?Math.min(...variantBasePrices):0);const configuredBase=Number(d.price||defaultPrice);const price=Number(((providerBase||configuredBase)*2).toFixed(2));
-        const variants=(p.variants||[]).filter(v=>typeof v.sku==="string"&&v.sku&&typeof v.size==="string"&&v.size).map(v=>{const cost=configuredCost||supplierPrice(v);return{sku:v.sku,size:v.size,...(cost>0?{price:Number((cost*2).toFixed(2))}:{})}});
-        if(p.status!=="active"||!variants.length)return [];
-        const category=String(d.category||categoryFor(`${p.name} ${p.base_product||""}`));
-        const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
-        const color=p.color||"Standard";
-        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",department:"All Crew",audience:"All" as const,rank:/rank|cadet|captain|officer|engineer|bosun/i.test(p.name)?p.name:"All Crew",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
-      });
+      const products=mapFactoryProducts(all);
       cached={at:Date.now(),products};return products;
     }catch(error){console.error("Merch Factory catalogue unavailable:",error instanceof Error?error.message:"Unknown error");return cached?.products||[]}
     finally{pending=null}

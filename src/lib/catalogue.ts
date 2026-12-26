@@ -1,3 +1,4 @@
+import {unstable_cache} from "next/cache";
 import {createClient} from "@supabase/supabase-js";
 import {products,type Product} from "@/data/products";
 import {getMerchFactoryStorefrontProducts} from "@/lib/merchfactory";
@@ -34,3 +35,5 @@ export async function getStorefrontCatalogue():Promise<Product[]>{
   if(!url||!key)return publicCatalogue(source);
   try{const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("product_admin_overrides").select("product_id,product_data,active,inventory_count");if(error)throw error;return publicCatalogue(mergeProductOverrides(source,(data||[]) as ProductOverride[]))}catch(error){console.error("Admin product overrides unavailable:",error instanceof Error?error.message:"unknown error");return publicCatalogue(source)}
 }
+
+export const getCachedStorefrontCatalogue=unstable_cache(getStorefrontCatalogue,["seacholic-storefront-catalogue-v2"],{revalidate:300});

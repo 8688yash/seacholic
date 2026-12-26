@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="premium-shop"><div className="shop-title-band"><div className="eyebrow">SEACHOLIC / COLLECTION</div><h1>The <i>style collection.</i></h1></div><div className="shop-body"><div className="premium-empty" role="status"><h2>Loading pieces…</h2></div></div></main>}

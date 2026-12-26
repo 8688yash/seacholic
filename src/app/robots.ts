@@ -1,1 +1,5 @@
-import type {MetadataRoute} from "next";export default function robots():MetadataRoute.Robots{return {rules:{userAgent:"*",allow:"/",disallow:["/admin","/account","/checkout"]},sitemap:`${process.env.NEXT_PUBLIC_SITE_URL||"http://localhost:3000"}/sitemap.xml`}}
+import type {MetadataRoute} from "next";
+export default function robots():MetadataRoute.Robots{
+ const base="https://seacholic.in";
+ return {rules:{userAgent:"*",allow:"/",disallow:["/admin","/account","/checkout","/affiliate/dashboard"]},sitemap:base+"/sitemap.xml"};
+}

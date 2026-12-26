@@ -1,1 +1,12 @@
-import type {MetadataRoute} from "next";import {products} from "@/data/products";export default function sitemap():MetadataRoute.Sitemap{const base=process.env.NEXT_PUBLIC_SITE_URL||"http://localhost:3000";return ["","/shop","/about","/offers","/affiliate","/support",...products.map(p=>`/products/${p.slug}`)].map(path=>({url:`${base}${path}`,lastModified:new Date(),changeFrequency:"weekly",priority:path===""?1:0.7}))}
+import type {MetadataRoute} from "next";
+import {getCachedStorefrontCatalogue} from "@/lib/catalogue";
+import {storefrontCollections} from "@/lib/collections";
+export const dynamic="force-dynamic";
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{
+ const base="https://seacholic.in";
+ const catalogue=await getCachedStorefrontCatalogue();
+ const paths=["","/shop","/about","/offers","/affiliate","/support",
+   ...storefrontCollections.map(c=>"/shop?collection="+encodeURIComponent(c.name)),
+   ...catalogue.map(p=>"/products/"+encodeURIComponent(p.slug))];
+ return [...new Set(paths)].map(path=>({url:base+path,changeFrequency:"weekly",priority:path===""?1:0.7}));
+}

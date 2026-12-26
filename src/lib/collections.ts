@@ -1,6 +1,6 @@
 import type {Product} from "@/data/products";
 
-export const storefrontCollections=[
+const legacyCollections=[
   {name:"Rank Collection",description:"Wear your rank. Represent your responsibility.",image:"/collections/ranks-collection.webp"},
   {name:"Ocean Collection",description:"Waves, tides, marine life and the endless blue.",image:"/collections/ocean-collection.webp"},
   {name:"Engine Room Collection",description:"For the people and machinery that keep a ship moving.",image:"/collections/engine-room-collection.webp"},
@@ -22,17 +22,48 @@ export const storefrontCollections=[
   {name:"Limited Edition Drops",description:"Small seasonal edits and special releases.",image:undefined},
 ] as const;
 
+export const storefrontCollections=[
+  {name:"Rank Collection",description:"Wear your rank. Represent your responsibility.",image:"/collections/ranks-collection.webp"},
+  {name:"Ocean Collection",description:"Waves, tides, marine life and the endless blue.",image:"/collections/ocean-collection.webp"},
+  {name:"Maritime Collection",description:"The identity and stories of life at sea.",image:"/collections/nautical-collection.webp"},
+  {name:"Engine Room Collection",description:"For the people and machinery that keep a ship moving.",image:"/collections/engine-room-collection.webp"},
+  {name:"Little Mariner Collection",description:"Sea stories for the next generation.",image:"/collections/little-mariners-collection.webp"},
+  {name:"Family Collection",description:"Thoughtful pieces for seafarers and their people.",image:"/collections/family-of-mariners.webp"},
+] as const;
+
+export function visibleCollection(name:string):string{
+  const key=name.trim().toLowerCase();
+  if(key==="rank collection")return "Rank Collection";
+  if(["ocean collection","marine life collection","sailing & adventure collection"].includes(key))return "Ocean Collection";
+  if(key==="engine room collection")return "Engine Room Collection";
+  if(["little mariners collection","little mariner collection"].includes(key))return "Little Mariner Collection";
+  if(["family of mariners collection","family collection"].includes(key))return "Family Collection";
+  return "Maritime Collection";
+}
+
 type CollectionProduct=Pick<Product,"name"|"category"|"collection"|"collections"|"department"|"rank"|"description"|"designCode">;
 const text=(product:CollectionProduct)=>`${product.name} ${product.category} ${product.collection} ${product.department||""} ${product.rank||""} ${product.description}`.toLowerCase();
 
 export function collectionForProduct(product:CollectionProduct){
   const current=String(product.collection||"").trim().toLowerCase();
-  const exact=storefrontCollections.find(group=>group.name.toLowerCase()===current);
+  const exact=legacyCollections.find(group=>group.name.toLowerCase()===current);
   const story=text(product);
-  const designCode=(product.designCode||story.match(/\bsc2[\s_-]*(rk|oc|ty|er|nv|na|ml|vh|vm|sh|hm|hu|lx|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-");
+  const designCode=(product.designCode||story.match(/\bsc2?[\s_-]*(rk|oc|ty|er|nv|na|ml|vh|vm|sh|hm|hu|lx|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-").replace(/^SC-/,"SC2-");
   const designFamily=designCode.match(/^SC2-([A-Z]{2})-(\d{3})$/)?.[1]||designCode;
   const codedCollection:Record<string,string>={RK:"Rank Collection",OC:"Ocean Collection",TY:"Maritime Quotes & Typography",ER:"Engine Room Collection",NV:"Navigation Collection",NA:"Navigation Collection",ML:"Marine Life Collection",VH:"Vintage Maritime Collection",VM:"Vintage Maritime Collection",SH:"Ship & Navigation Collection",HM:"Sailor Humour",HU:"Sailor Humour",LX:"Minimalist Marine Collection",PV:"Port & Voyage Collection",NH:"Nautical Heritage Collection",LH:"Nautical Heritage Collection",LE:"Limited Edition Drops",LD:"Limited Edition Drops"};
   if(designFamily&&codedCollection[designFamily])return codedCollection[designFamily];
+  // Product titles carry the design identity more reliably than generic
+  // supplier descriptions, which often mention everyday life at sea.
+  const title=product.name.toLowerCase();
+  if(/\b(little mariners?|kids?|children|youth|toddler)\b/.test(title))return "Little Mariners Collection";
+  if(/\b(family|matching|mom|mum|dad|parent)\b/.test(title))return "Family of Mariners Collection";
+  if(/\b(engine room|engineer|engineering|engine cadet|turbine|propeller|electro technical)\b/.test(title))return "Engine Room Collection";
+  if(/\b(rank|deck cadet|chief officer|second officer|third officer|2nd officer|3rd officer|captain|master mariner|bosun|ordinary seaman)\b/.test(title))return "Rank Collection";
+  if(/\b(ocean|waves?|tides?|tidal|saltwater|iceberg|coral|whales?|dolphins?|marine life)\b/.test(title))return "Ocean Collection";
+  const visible=storefrontCollections.find(group=>group.name.toLowerCase()===current);
+  if(visible)return visible.name;
+  if(/\bocean\b/.test(current))return "Ocean Collection";
+  if(/\branks?\b/.test(current))return "Rank Collection";
   if(exact)return exact.name;
   const matches:[RegExp,string][]=[
     [/\b(limited edition|limited drop|seasonal|exclusive drop|drop \d{2,})\b/,"Limited Edition Drops"],
@@ -57,6 +88,6 @@ export function collectionForProduct(product:CollectionProduct){
 }
 
 export function collectionsForProduct(product:CollectionProduct){
-  const primary=collectionForProduct(product);const code=(product.designCode||text(product).match(/\bsc2[\s_-]*[a-z]{2}[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-");const rankNumber=code.match(/^SC2-RK-(\d{3})$/)?.[1];const index=Number(rankNumber);
-  const inferred=primary==="Rank Collection"&&index>=6&&index<=12?[primary,"Engine Room Collection"]:[primary];return [...new Set([...inferred,...(product.collections||[])])];
+  const primary=collectionForProduct(product);const code=(product.designCode||text(product).match(/\bsc2?[\s_-]*[a-z]{2}[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-").replace(/^SC-/,"SC2-");const rankNumber=code.match(/^SC2-RK-(\d{3})$/)?.[1];const index=Number(rankNumber);
+  const inferred=primary==="Rank Collection"&&index>=6&&index<=12?[primary,"Engine Room Collection"]:[primary];return [...new Set([...inferred,...(product.collections||[])].map(visibleCollection))];
 }
