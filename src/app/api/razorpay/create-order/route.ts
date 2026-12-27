@@ -28,5 +28,18 @@ export async function POST(req:Request){try{
  const discountedSubtotal=subtotal-discount;const shipping=discountedSubtotal>=1999?0:99;const total=Math.round((discountedSubtotal+shipping)*100);if(total<100||total>50000000)return NextResponse.json({error:"Order total is outside the accepted range."},{status:400});
  const id=randomUUID();const orderNumber=`SEA-${new Date().getFullYear()}-${id.slice(0,8).toUpperCase()}`;const address={line1:customer.address.line1.trim().slice(0,300),city:String(customer.address.city||"").slice(0,80),state:String(customer.address.state||"").slice(0,80),pincode:customer.address.pincode,country:"India"};const {error:insertError}=await db.from("orders").insert({id,order_number:orderNumber,user_id:userId,customer_name:customer.name.trim().slice(0,55),email,phone:customer.phone.trim().slice(0,30),shipping_address:address,subtotal_paise:Math.round(subtotal*100),discount_paise:Math.round(discount*100),shipping_paise:shipping*100,total_paise:total,status:"pending_payment"});if(insertError){console.error("Checkout orders insert failed",{code:insertError.code,message:String(insertError.message).slice(0,300)});throw new Error("Could not save order. Please try again.")}const {error:itemError}=await db.from("order_items").insert(snapshots.map(item=>({order_id:id,item_snapshot:item,quantity:item.quantity,unit_price_paise:item.unit_price_paise})));if(itemError){console.error("Checkout order_items insert failed",{code:itemError.code,message:String(itemError.message).slice(0,300)});await db.from("orders").update({status:"on_hold"}).eq("id",id);throw new Error("Could not save order items. Please contact support.")}
  try{await attributeAffiliateOrder(db,id,affiliateClickId,userId,email)}catch(error){console.error("Affiliate attribution could not be saved",error)}
-  const razorpay=new Razorpay({key_id:process.env.RAZORPAY_KEY_ID,key_secret:process.env.RAZORPAY_KEY_SECRET});const paymentOrder=await razorpay.orders.create({amount:total,currency:"INR",receipt:orderNumber.slice(0,40)});const {error:updateError}=await db.from("orders").update({razorpay_order_id:paymentOrder.id}).eq("id",id);if(updateError)throw new Error("Payment could not be prepared. Contact support with order number "+orderNumber);return NextResponse.json({id:paymentOrder.id,amount:paymentOrder.amount,currency:paymentOrder.currency,keyId:process.env.RAZORPAY_KEY_ID,orderNumber,discountPaise:discount*100})
+  const razorpay=new Razorpay({key_id:process.env.RAZORPAY_KEY_ID,key_secret:process.env.RAZORPAY_KEY_SECRET});
+  let paymentOrder:{id:string;amount:number|string;currency:string};
+  try{
+   paymentOrder=await razorpay.orders.create({amount:total,currency:"INR",receipt:orderNumber.slice(0,40)});
+  }catch(error){
+   // The provider can reject with a plain object rather than an Error.
+   const status=typeof error==="object"&&error!==null&&"statusCode" in error?Number(error.statusCode):0;
+   console.error("Razorpay order creation failed",{status:Number.isFinite(status)?status:0,orderNumber});
+   await db.from("orders").update({status:"on_hold"}).eq("id",id);
+   return NextResponse.json({error:"The payment provider could not prepare this order. Please try again.",orderNumber},{status:502});
+  }
+  const {error:updateError}=await db.from("orders").update({razorpay_order_id:paymentOrder.id}).eq("id",id);
+  if(updateError)throw new Error("Payment could not be prepared. Contact support with order number "+orderNumber);
+  return NextResponse.json({id:paymentOrder.id,amount:paymentOrder.amount,currency:paymentOrder.currency,keyId:process.env.RAZORPAY_KEY_ID,orderNumber,discountPaise:discount*100})
  }catch(e){console.error("Checkout order preparation failed",e instanceof Error?e.message:"unknown error");return NextResponse.json({error:e instanceof Error?e.message:"Unable to prepare checkout. Please try again."},{status:500})}}
