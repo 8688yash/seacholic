@@ -6,6 +6,7 @@ import "./globals.css";
 import "./premium.css";
 import "./studio.css";
 import "./affiliate-workspace.css";
+import "./order-confirmation.css";
 import { StoreProvider } from "@/components/store-provider";
 import { ChatWidget } from "@/components/chat-widget";
 const siteUrl = (() => {
