@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#172635"/>
+  <rect x="54" y="54" width="692" height="692" rx="28" fill="none" stroke="#83b7c9" stroke-width="2"/>
+  <text x="400" y="310" text-anchor="middle" fill="#a5d1dd" font-family="Arial,sans-serif" font-size="24" letter-spacing="5">SEACHOLIC</text>
+  <text x="400" y="430" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="bold" font-size="94">₹1</text>
+  <text x="400" y="505" text-anchor="middle" fill="#a5d1dd" font-family="Arial,sans-serif" font-size="30">Checkout test</text>
+</svg>
