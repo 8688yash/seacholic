@@ -15,28 +15,21 @@ function loadIndex(){
  }).catch(error=>{pending=null;throw error});
  return pending;
 }
-// The bundled index is available immediately. If the supplier's catalogue
-// size changes, refresh every page in the background and replace it only
-// after all pages have arrived successfully.
+// Refresh both ends of the supplier list so additions are discovered even
+// when the supplier does not change its total or changes the sort direction.
 let refresh:Promise<Product[]|null>|null=null;
-function refreshIfChanged(index:IndexData):Promise<Product[]|null>{
+function refreshEdges(index:IndexData):Promise<Product[]|null>{
  if(refresh)return refresh;
  refresh=(async()=>{
-   const getPage=async(page:number)=>{
-     const response=await fetch(`/api/catalogue/printrove?page=${page}&preview=1`);
-     if(!response.ok)throw new Error("Catalogue refresh unavailable");
-     return response.json() as Promise<{products:Product[];pages:number;totalProducts:number|null}>;
-   };
-   const first=await getPage(1);
-   if(first.totalProducts===null||first.totalProducts===index.sourceTotal)return null;
-   if(!Number.isInteger(first.pages)||first.pages<1||first.pages>1000)return null;
-   const pages:Product[][]=[first.products];let next=2;
-   await Promise.all(Array.from({length:4},async()=>{
-     while(next<=first.pages){const page=next++;const result=await getPage(page);if(result.totalProducts!==first.totalProducts)throw new Error("Catalogue changed during refresh");pages[page-1]=result.products}
-   }));
-   const unique=new Map(pages.flat().map(p=>[p.id,p]));
-   return unique.size>0&&unique.size>=Math.min(first.totalProducts,index.products.length)?Array.from(unique.values()):null;
- })().catch(()=>null);
+  const getPage=async(page:number)=>{
+   const response=await fetch(`/api/catalogue/printrove?page=${page}&preview=1`);
+   if(!response.ok)throw new Error("Catalogue refresh unavailable");
+   return response.json() as Promise<{products:Product[];pages:number}>;
+  };
+  const first=await getPage(1);
+  const last=first.pages>1?await getPage(first.pages).catch(()=>null):null;
+  return Array.from(new Map([...index.products,...first.products,...(last?.products||[])].map(p=>[p.id,p])).values());
+ })().catch(()=>null).finally(()=>{refresh=null});
  return refresh;
 }
 export function PrintroveCatalogueProvider({children}:{children:React.ReactNode}){
@@ -47,7 +40,7 @@ export function PrintroveCatalogueProvider({children}:{children:React.ReactNode}
    let active=true;
    loadIndex().then(index=>{
    if(active){setProducts(index.products);setStatus("ready")}
-   void refreshIfChanged(index).then(updated=>{if(active&&updated)setProducts(updated)});
+   void refreshEdges(index).then(updated=>{if(active&&updated)setProducts(updated)});
   })
     .catch(()=>{if(active)setStatus("error")});
    return ()=>{active=false};

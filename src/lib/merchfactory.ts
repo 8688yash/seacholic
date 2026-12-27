@@ -1,17 +1,18 @@
+import listingSeed from "@/data/merchfactory-listing-seed.json";
 import factoryStorefront from "@/data/merchfactory-storefront.json";
 import {readCatalogueSnapshot} from "@/lib/catalogue-snapshot";
 import type {Product} from "@/data/products";
 import mockupManifest from "./merchfactory-mockups.json";
 
 type FactoryVariant={sku:string;size:string;[key:string]:unknown};
-type FactoryProduct={id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:FactoryVariant[];[key:string]:unknown};
+type FactoryProduct={created_at?:string|null;updated_at?:string|null;id:string;name:string;base_product:string|null;color:string|null;status:string;collection:string|null;variants:FactoryVariant[];[key:string]:unknown};
 type FactoryOrder={id:string;order_ref:string;status:string;shipping?:{awb?:string|null;tracking_url?:string|null}};
 type Page={data:FactoryProduct[];has_more:boolean;next_cursor:string|null};
 type ListingDetails={image?:string;price?:number;category?:string;description?:string};
 type LocalMockupSet={key:string;name:string;views:Record<string,string>};
 const localMockups=new Map((mockupManifest.products as LocalMockupSet[]).map(set=>[set.key,set.views]));
 
-export function isMerchFactoryOrderingEnabled(){return process.env.MERCHFACTORY_ORDERS_ENABLED==="true"&&Boolean(process.env.MERCHFACTORY_API_KEY)}
+export function isMerchFactoryOrderingEnabled(){return Boolean(process.env.MERCHFACTORY_API_KEY)}
 
 async function factoryApi<T>(path:string,body?:unknown):Promise<T>{
   const key=process.env.MERCHFACTORY_API_KEY;
@@ -41,6 +42,8 @@ function localMockupGallery(name:string):string[]{
   return ["Front","Back","Left Sleeve","Right Sleeve"].flatMap(view=>views[view]?[views[view]]:[]);
 }
 function merchFactoryMockups(product:FactoryProduct,listing:ListingDetails):string[]{
+  const seed=(listingSeed as Product[]).find(p=>p.merchFactoryProductId===product.id);
+  if(seed?.galleryImages?.length)return seed.galleryImages;
   const local=localMockupGallery(product.name);
   if(local.length)return local;
   const found:string[]=[];const seen=new Set<string>();
@@ -66,17 +69,21 @@ function mapFactoryProducts(all:FactoryProduct[]):Product[]{
         const category=String(d.category||categoryFor(`${p.name.replace(/_/g," ")} ${p.base_product||""}`));
         const mockups=merchFactoryMockups(p,d);const image=String(mockups[0]||d.image||(/hoodie|sweatshirt/i.test(category)?"/editorial/category-hoodie.png":/polo/i.test(category)?"/editorial/category-polo.png":"/editorial/category-tshirt.png")).trim();
         const color=p.color||"Standard";
-        return [{id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",department:"All Crew",audience:"All" as const,rank:/rank|cadet|captain|officer|engineer|bosun/i.test(p.name)?p.name:"All Crew",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
+        return [{listedAt:typeof p.created_at==="string"?p.created_at:undefined,id:`merchfactory-${p.id}`,slug:`${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"product"}-mf-${p.id}`,name:p.name,category,collection:p.collection||"Seacholic Collection",department:"All Crew",audience:"All" as const,rank:/rank|cadet|captain|officer|engineer|bosun/i.test(p.name)?p.name:"All Crew",garmentType:category,price:Number.isFinite(price)&&price>0?Math.round(price):0,color,colors:[color],sizes:[...new Set(variants.map(v=>v.size))],image,galleryImages:mockups.length?mockups:[image],tag:"Made to order",description:d.description||`${p.name} is printed to order.`,material:p.base_product||"Made to order",rating:0,provider:"merchfactory" as const,merchFactoryProductId:p.id,merchFactoryVariants:variants}];
       });
 }
 let cached:{at:number;products:Product[]}|null=null;
 let pending:Promise<Product[]>|null=null;
+export function getMerchFactorySnapshotProducts():Product[]{
+    const raw=readCatalogueSnapshot<FactoryProduct>("merchfactory-catalogue.json");
+    const saved=raw.length?mapFactoryProducts(raw):factoryStorefront as unknown as Product[];
+    const ids=new Set(saved.map(p=>p.id));
+    return [...saved,...(listingSeed as Product[]).filter(p=>!ids.has(p.id))];
+}
 export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
-  const factorySnapshot=readCatalogueSnapshot<FactoryProduct>("merchfactory-catalogue.json");
-  if(factorySnapshot.length)return mapFactoryProducts(factorySnapshot);
-  if(factoryStorefront.length)return factoryStorefront as unknown as Product[];
-  if(!process.env.MERCHFACTORY_API_KEY)return [];
-  if(cached&&Date.now()-cached.at<15000)return cached.products;
+  const fallback=getMerchFactorySnapshotProducts;
+  if(!process.env.MERCHFACTORY_API_KEY)return fallback();
+  if(cached&&Date.now()-cached.at<120000)return cached.products;
   if(pending)return pending;
   pending=(async()=>{
     try{
@@ -88,11 +95,26 @@ export async function getMerchFactoryStorefrontProducts():Promise<Product[]> {
         all.push(...page.data);cursor=page.has_more&&page.next_cursor?page.next_cursor:undefined;
         if(cursor&&seen.has(cursor))throw new Error("Repeated Merch Factory cursor.");if(cursor)seen.add(cursor);
       }while(cursor);
-      const products=mapFactoryProducts(all);
-      cached={at:Date.now(),products};return products;
-    }catch(error){console.error("Merch Factory catalogue unavailable:",error instanceof Error?error.message:"Unknown error");return cached?.products||[]}
-    finally{pending=null}
-  })();return pending;
+      const live=mapFactoryProducts(all);
+      // A live response is authoritative for active products. Enrich known
+      // listings with their supplier photos and existing display details.
+      const previous=new Map(fallback().map(p=>[p.id,p]));
+      const products=live.map(p=>{
+        const old=previous.get(p.id);
+        return old?{...p,image:old.image||p.image,galleryImages:old.galleryImages||p.galleryImages,
+          description:old.description||p.description,price:old.price>0?old.price:p.price,
+          listedAt:p.listedAt||old.listedAt}:p;
+      });
+      const ids=new Set(products.map(p=>p.id));
+      const inactive=new Set(all.filter(p=>p.status!=="active").map(p=>"merchfactory-"+p.id));
+      const withSeed=[...products,...(listingSeed as Product[]).filter(p=>!ids.has(p.id)&&!inactive.has(p.id))];
+      cached={at:Date.now(),products:withSeed};return withSeed;
+    }catch(error){
+      console.error("Merch Factory catalogue refresh failed:",error instanceof Error?error.message:"Unknown error");
+      return cached?.products||fallback();
+    }finally{pending=null}
+  })();
+  return pending;
 }
 export function resolveMerchFactoryVariant(product:Product,size?:string){
   return product.merchFactoryVariants?.find(v=>v.size===(size||product.sizes?.[0]))?.sku||null;

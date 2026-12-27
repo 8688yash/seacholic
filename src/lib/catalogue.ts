@@ -1,8 +1,8 @@
 import {unstable_cache} from "next/cache";
 import {createClient} from "@supabase/supabase-js";
 import {products,type Product} from "@/data/products";
-import {getMerchFactoryStorefrontProducts} from "@/lib/merchfactory";
-import {getPrintroveStorefrontProducts} from "@/lib/printrove";
+import {getMerchFactoryStorefrontProducts,getMerchFactorySnapshotProducts} from "@/lib/merchfactory";
+import {getPrintroveStorefrontProducts,getBundledPrintroveProducts} from "@/lib/printrove";
 
 type ProductOverride={product_id:string;product_data:Partial<Product>;active:boolean;inventory_count:number|null};
 export function mergeProductOverrides(source:Product[],overrides:ProductOverride[]):Product[]{
@@ -27,8 +27,8 @@ function publicCatalogue(source:Product[]){
 export async function getStorefrontCatalogue():Promise<Product[]>{
   const withTimeout=<T,>(promise:Promise<T>,fallback:T)=>Promise.race([promise,new Promise<T>(resolve=>setTimeout(()=>resolve(fallback),9000))]);
   const [printrove,merchFactory]=await Promise.all([
-    withTimeout(getPrintroveStorefrontProducts(),[]),
-    withTimeout(getMerchFactoryStorefrontProducts(),[])
+    withTimeout(getPrintroveStorefrontProducts(),getBundledPrintroveProducts()),
+    withTimeout(getMerchFactoryStorefrontProducts(),getMerchFactorySnapshotProducts())
   ]);
   const source=[...products,...printrove,...merchFactory];
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.SUPABASE_SERVICE_ROLE_KEY;

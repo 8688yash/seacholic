@@ -1,4 +1,5 @@
 "use client";
+import {selectNewArrivals} from "@/lib/new-arrivals";
 import {HeroVideo} from "@/components/hero-video";
 import {usePrintroveCatalogue} from "@/components/printrove-catalogue-provider";import {shopCategories,matchesStyleCategory} from "@/lib/shop-categories";import Link from "next/link";import {useEffect,useMemo,useRef,useState} from "react";import {Anchor,ArrowDown,ArrowLeft,ArrowRight,ArrowUpRight,Check,ChevronDown,Compass,Heart,Menu,MessageCircle,Minus,Plus,Search,Ship,ShoppingBag,SlidersHorizontal,Star,X} from "lucide-react";import {products,type Product} from "@/data/products";import {useStore} from "@/components/store-provider";import {AccountDashboard} from "@/components/account-dashboard";import {CheckoutForm} from "@/components/checkout-form";import {BulkInquiryForm} from "@/components/bulk-inquiry-form";import {hasFavourite,toggleFavourite,recordProductView} from "@/lib/customer-library";import {AccountNav} from "@/components/account-nav";import {collectionsForProduct,storefrontCollections,visibleCollection} from "@/lib/collections";
 const img=(id:string,w=900)=>id.startsWith("http")?id:id?`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=85`:"data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
@@ -64,6 +65,22 @@ function featuredProducts(catalogue:Product[]){
  take(catalogue,Math.max(0,60-featured.length));
  return featured.slice(0,60);
 }
+function NewArrivals({catalogue}:{catalogue:Product[]}){
+ const [live,setLive]=useState<Product[]>([]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetch("/api/catalogue/new-arrivals",{signal:controller.signal}).then(r=>r.ok?r.json():null)
+   .then(data=>{if(Array.isArray(data?.products))setLive(data.products)}).catch(()=>{});
+  return ()=>controller.abort();
+ },[]);
+ const arrivals=selectNewArrivals([...catalogue,...live]);
+ if(!arrivals.length)return null;
+ return <section className="premium-featured new-arrivals" id="new-arrivals">
+  <div className="premium-section-head"><div><div className="eyebrow">JUST ADDED TO SEACHOLIC</div><h2>New <i>arrivals.</i></h2></div>
+  <Link href="/shop" className="premium-link">Shop all <ArrowRight size={16}/></Link></div>
+  <div className="product-grid">{arrivals.map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>
+ </section>;
+}
 export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
  const edits=[
   {label:"T-Shirt",filter:"T-Shirt",photo:"/editorial/category-tshirt-sbs.jpg",note:"Everyday essentials"},
@@ -86,6 +103,7 @@ export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
    </div>
    <HeroVideo/>
   </section>
+  <NewArrivals catalogue={catalogue}/>
   <section className="premium-categories" id="collections">
    <div className="premium-section-head"><div><div className="eyebrow">EXPLORE SEACHOLIC</div><h2>Shop by <i>style.</i></h2></div><div className="slider-actions"><Link href="/shop" className="premium-link">View all <ArrowRight size={16}/></Link><button type="button" aria-label="Scroll styles left" onClick={()=>document.getElementById("style-category-slider")?.scrollBy({left:-360,behavior:"smooth"})}><ArrowLeft size={18}/></button><button type="button" aria-label="Scroll styles right" onClick={()=>document.getElementById("style-category-slider")?.scrollBy({left:360,behavior:"smooth"})}><ArrowRight size={18}/></button></div></div>
    <div className="style-grid" id="style-category-slider">{edits.map((edit,i)=>{const productPhoto=catalogue.find(p=>matchesStyleCategory(p,edit.filter)&&p.image)?.image;const photo=edit.photo||productPhoto;return <Link className={photo?"style-tile":"style-tile style-tile-editorial"} key={edit.label} href={"/shop?category="+encodeURIComponent(edit.filter)}>{photo?<img src={photo} alt={`${edit.label} collection`} loading="lazy"/>:<div className={`style-tile-art style-art-${i+1}`} aria-hidden="true"><span>{String(i+1).padStart(2,"0")}</span><small>{edit.note}</small></div>}<div><span>{String(i+1).padStart(2,"0")} / COLLECTION</span><h3>{edit.label}</h3><ArrowUpRight size={21}/></div></Link>})}</div>

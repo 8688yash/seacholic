@@ -8,7 +8,7 @@ let activeAccessToken="";
 let activeRefreshToken="";
 let refreshRequest:Promise<string>|null=null;
 type ApiVariant={id:number;sku:string|null;product?:{id?:number;name?:string;color?:string|null;size?:string|null;cost?:string|null;cost_price?:string|null;base_price?:string|null;price?:string|null};is_active?:boolean;cost?:string|null;cost_price?:string|null;unit_cost?:string|null;base_price?:string|null;selling_price?:string|null;mockup?:{front_mockup_thumbnail?:string|null;front_mockup?:string|null;back_mockup_thumbnail?:string|null;back_mockup?:string|null}};
-type ApiProduct={id:number;name:string;product?:{id?:number;name?:string|null;description?:string|null;category?:string|null};print_type?:string|null;total_price?:string|null;mockup?:{front_mockup?:string|null;front_mockup_thumbnail?:string|null;back_mockup?:string|null;back_mockup_thumbnail?:string|null};sample_images?:string[];variants?:ApiVariant[];variants_count?:number};
+type ApiProduct={created_at?:string|null;updated_at?:string|null;id:number;name:string;product?:{id?:number;name?:string|null;description?:string|null;category?:string|null};print_type?:string|null;total_price?:string|null;mockup?:{front_mockup?:string|null;front_mockup_thumbnail?:string|null;back_mockup?:string|null;back_mockup_thumbnail?:string|null};sample_images?:string[];variants?:ApiVariant[];variants_count?:number};
 type PriceMap=Record<string,number>;
 export type PrintroveProduct=Product & {provider:"printrove";printroveProductId:number;printroveVariants:PrintroveVariant[]};
 
@@ -81,7 +81,7 @@ function mapPrintroveProduct(p:ApiProduct,defaultRetail:number):PrintroveProduct
   const audienceText=`${baseName} ${p.product?.name||""}`.toLowerCase();const audience:Product["audience"]=/\b(women'?s?|woman|ladies|female)\b/.test(audienceText)?"Women":/\b(kids?|children|child|toddler|youth|boys?|girls?)\b/.test(audienceText)?"Kids":/\bmen'?s?|\bmale\b/.test(audienceText)?"Men":"All";
   const collectionProduct={name:baseName,category:shop.garmentType,collection:"",department:shop.department,rank:shop.rank,description,designCode};const collection=collectionForProduct(collectionProduct);
   const collections=collection==="Rank Collection"&&Number(designCode?.match(/-(\d{3})$/)?.[1])>=6&&Number(designCode?.match(/-(\d{3})$/)?.[1])<=12?[collection,"Engine Room Collection"]:[collection];
-  return{id:`printrove-${p.id}`,slug:`${slug(baseName)}-${p.id}`,name:shop.name,category:shop.garmentType,garmentType:shop.garmentType,department:shop.department,rank:shop.rank,designCode,collection,collections,price:Math.min(...variants.map(v=>v.price)),audience,color:colors[0],colors,sizes:sizes.length?sizes:undefined,image:first.image||"/editorial/category-tshirt.png",tag:"Printrove · Made to order",description,material:p.print_type||"Printrove made-to-order",rating:0,provider:"printrove",printroveProductId:p.id,printroveVariants:variants.map(x=>({variantId:x.v.id,sku:x.v.sku||"",color:x.color,size:x.size,price:x.price,image:x.image,images:x.images}))};
+  return{listedAt:typeof p.created_at==="string"?p.created_at:undefined,id:`printrove-${p.id}`,slug:`${slug(baseName)}-${p.id}`,name:shop.name,category:shop.garmentType,garmentType:shop.garmentType,department:shop.department,rank:shop.rank,designCode,collection,collections,price:Math.min(...variants.map(v=>v.price)),audience,color:colors[0],colors,sizes:sizes.length?sizes:undefined,image:first.image||"/editorial/category-tshirt.png",tag:"Printrove · Made to order",description,material:p.print_type||"Printrove made-to-order",rating:0,provider:"printrove",printroveProductId:p.id,printroveVariants:variants.map(x=>({variantId:x.v.id,sku:x.v.sku||"",color:x.color,size:x.size,price:x.price,image:x.image,images:x.images}))};
 }
 
 async function fetchPrintroveProductPage(page=1):Promise<{products:PrintroveProduct[];page:number;pages:number;totalProducts:number|null}>{
@@ -131,7 +131,29 @@ export async function getPrintroveCatalogueProbe():Promise<Record<string,unknown
 async function savedRetailPrices(){const local=retailPrices();if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return local;try{const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.from("printrove_variant_prices").select("variant_id,retail_price_paise");if(error)throw error;for(const row of data||[]){const price=Number(row.retail_price_paise)/100;if(price>0)local[String(row.variant_id)]=price}return local}catch(error){console.error("Printrove admin prices unavailable:",error instanceof Error?error.message:"unknown error");return local}}
 
 let catalogueCache:PrintroveProduct[]=[];let catalogueCachedAt=0;let catalogueRequest:Promise<PrintroveProduct[]>|null=null;
-export async function getPrintroveStorefrontProducts():Promise<PrintroveProduct[]>{const bundled=getBundledPrintroveProducts();if(bundled.length)return bundled;if(!process.env.PRINTROVE_ACCESS_TOKEN)return[];if(catalogueCache.length&&Date.now()-catalogueCachedAt<5*60*1000)return catalogueCache;if(catalogueRequest)return catalogueRequest;catalogueRequest=(async()=>{try{const result=await getPrintroveAdminCatalogueProducts();if(result.length){catalogueCache=result;catalogueCachedAt=Date.now()}console.info("Printrove catalogue sync",{storefrontProducts:result.length});return catalogueCache}catch(error){console.error("Printrove catalogue unavailable:",error instanceof Error?error.message:"unknown error");return catalogueCache}finally{catalogueRequest=null}})();return catalogueRequest}
+// Refresh the catalogue edges without downloading thousands of products on
+// every storefront request. The bundled catalogue remains available offline.
+export async function getPrintroveFreshEdges():Promise<PrintroveProduct[]>{
+ if(!process.env.PRINTROVE_ACCESS_TOKEN)return [];
+ const first=await getPrintroveProductPage(1);
+ const last=first.pages>1?await getPrintroveProductPage(first.pages).catch(()=>null):null;
+ return [...new Map([...first.products,...(last?.products||[])].map(p=>[p.id,p])).values()];
+}
+export async function getPrintroveStorefrontProducts():Promise<PrintroveProduct[]>{
+ const bundled=getBundledPrintroveProducts();
+ if(!process.env.PRINTROVE_ACCESS_TOKEN)return bundled;
+ if(catalogueCache.length&&Date.now()-catalogueCachedAt<120000)return catalogueCache;
+ if(catalogueRequest)return catalogueRequest;
+ catalogueRequest=(async()=>{
+  try{
+   const edges=await getPrintroveFreshEdges();
+   const merged=[...new Map([...bundled,...edges].map(p=>[p.id,p])).values()];
+   catalogueCache=merged;catalogueCachedAt=Date.now();return merged;
+  }catch(error){console.error("Printrove catalogue refresh failed",error instanceof Error?error.message:"Unknown error");return catalogueCache.length?catalogueCache:bundled}
+  finally{catalogueRequest=null}
+ })();
+ return catalogueRequest;
+}
 
 export async function resolvePrintroveVariant(productId:string,size?:string,color?:string){const products=await getPrintroveStorefrontProducts();const product=products.find(p=>p.id===productId)||await getPrintroveProductById(productId);if(!product)return null;const variant=product.printroveVariants.find(v=>v.color===(color||product.colors?.[0])&&v.size===(size||product.sizes?.[0]||"ONE SIZE"));if(!variant)return null;return{product,variantId:variant.variantId,sku:variant.sku,size:variant.size,color:variant.color,price:variant.price,image:variant.image}}
 export async function getPrintroveAdminVariants(){if(!process.env.PRINTROVE_ACCESS_TOKEN)return[];const prices=await savedRetailPrices();const products=await getPrintroveLibraryProducts();return products.flatMap(p=>(p.variants||[]).filter(v=>v.is_active!==false).map(v=>({variantId:String(v.id),productId:p.id,productName:p.name||p.product?.name||"Printrove product",color:v.product?.color||"Standard",size:v.product?.size||"ONE SIZE",sku:v.sku||"",price:Number(prices[String(v.id)]||prices[v.sku||""]||v.selling_price||0),image:v.mockup?.front_mockup||v.mockup?.front_mockup_thumbnail||v.mockup?.back_mockup||v.mockup?.back_mockup_thumbnail||""}))).sort((a,b)=>a.productName.localeCompare(b.productName)||a.color.localeCompare(b.color)||a.size.localeCompare(b.size))}
