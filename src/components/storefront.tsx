@@ -1,4 +1,5 @@
 "use client";
+import {LaunchRecordBadge} from "@/components/launch-record-badge";
 import {selectNewArrivals} from "@/lib/new-arrivals";
 import {HeroVideo} from "@/components/hero-video";
 import {usePrintroveCatalogue} from "@/components/printrove-catalogue-provider";import {shopCategories,matchesStyleCategory} from "@/lib/shop-categories";import Link from "next/link";import {useEffect,useMemo,useRef,useState} from "react";import {Anchor,ArrowDown,ArrowLeft,ArrowRight,ArrowUpRight,Check,ChevronDown,Compass,Heart,Menu,MessageCircle,Minus,Plus,Search,Ship,ShoppingBag,SlidersHorizontal,Star,X} from "lucide-react";import {products,type Product} from "@/data/products";import {useStore} from "@/components/store-provider";import {AccountDashboard} from "@/components/account-dashboard";import {CheckoutForm} from "@/components/checkout-form";import {BulkInquiryForm} from "@/components/bulk-inquiry-form";import {hasFavourite,toggleFavourite,recordProductView} from "@/lib/customer-library";import {AccountNav} from "@/components/account-nav";import {collectionsForProduct,storefrontCollections,visibleCollection} from "@/lib/collections";
@@ -42,7 +43,7 @@ export function Header(){
 }
 export function Footer(){
  return <footer className="footer premium-footer"><div className="footer-main">
-  <div className="footer-brand"><Link href="/" className="wordmark wordmark-footer"><img className="wordmark-image" src="/brand/seacholic-logo-colour.png" alt="SEACHOLIC"/></Link><p>Considered apparel and everyday pieces inspired by the ocean.</p></div>
+  <div className="footer-brand"><Link href="/" className="wordmark wordmark-footer"><img className="wordmark-image" src="/brand/seacholic-logo-colour.png" alt="SEACHOLIC"/></Link><p>Considered apparel and everyday pieces inspired by the ocean.</p><LaunchRecordBadge/></div>
   <div><b>Discover</b><Link href="/">Home</Link><Link href="/shop">Shop all</Link><Link href="/#collections">Collections</Link><Link href="/customise">Custom Studio</Link><Link href="/assistant">Ask the assistant</Link><Link href="/offers">Offers</Link></div>
   <div><b>Customer care</b><Link href="/account">My account</Link><Link href="/support">Help & support</Link><Link href="/support#shipping">Shipping</Link><Link href="/support#returns">Returns</Link></div>
   <div><b>Seacholic</b><Link href="/about">Our story</Link><Link href="/contact">Contact us</Link><Link href="/affiliate">Affiliate programme</Link><a href="https://www.instagram.com/seacholic.in/" target="_blank" rel="noreferrer">Instagram ↗</a></div>
@@ -67,18 +68,20 @@ function featuredProducts(catalogue:Product[]){
 }
 function NewArrivals({catalogue}:{catalogue:Product[]}){
  const [live,setLive]=useState<Product[]>([]);
+ const [visible,setVisible]=useState(12);
  useEffect(()=>{
   const controller=new AbortController();
   fetch("/api/catalogue/new-arrivals",{signal:controller.signal}).then(r=>r.ok?r.json():null)
    .then(data=>{if(Array.isArray(data?.products))setLive(data.products)}).catch(()=>{});
   return ()=>controller.abort();
  },[]);
- const arrivals=selectNewArrivals([...catalogue,...live]);
+ const arrivals=selectNewArrivals([...catalogue,...live],60);
  if(!arrivals.length)return null;
  return <section className="premium-featured new-arrivals" id="new-arrivals">
   <div className="premium-section-head"><div><div className="eyebrow">JUST ADDED TO SEACHOLIC</div><h2>New <i>arrivals.</i></h2></div>
   <Link href="/shop" className="premium-link">Shop all <ArrowRight size={16}/></Link></div>
-  <div className="product-grid">{arrivals.map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>
+  <div className="product-grid">{arrivals.slice(0,visible).map((p,i)=><ProductCard key={p.id} p={p} index={i}/>)}</div>
+  {visible<arrivals.length&&<div className="arrivals-more"><button className="button button-outline" onClick={()=>setVisible(n=>n+12)}>Show more arrivals <ArrowRight size={16}/></button></div>}
  </section>;
 }
 export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
