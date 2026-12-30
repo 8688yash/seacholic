@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import dynamic from "next/dynamic";
 import {Box,Check,ChevronDown,Download,Eye,Grid3X3,ImagePlus,Layers,Maximize2,Move,Redo2,RotateCcw,Search,ShoppingBag,SlidersHorizontal,Trash2,Type,Undo2,Upload,X,Copy,ArrowUp,ArrowDown} from "lucide-react";
@@ -198,6 +199,7 @@ export function Customizer(){
     <button className="pro-order" onClick={addToBag} disabled={busy||!product}>{busy?"Preparing…":<><ShoppingBag size={16}/> Add to bag</>}</button></div>
    <input ref={draft} type="file" accept=".json,application/json" hidden onChange={e=>void openDraft(e.target.files?.[0])}/>
   </div>
+  <div className="uniform-studio-links"><b>Merchant Navy Uniform Studio</b><Link href="/customise/uniform?item=shirt">Personalise shirt →</Link><Link href="/customise/uniform?item=set">Personalise uniform set →</Link></div>
   <div className="pro-workspace">
    <aside className="pro-library">
     <div className="pro-panel-title"><span>01 / LIBRARY</span><h2>Blank products</h2><p>Choose a supplier blank to start designing.</p></div>

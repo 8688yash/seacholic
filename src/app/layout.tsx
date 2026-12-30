@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./premium.css";
 import "./studio.css";
+import "./uniform.css";
 import "./affiliate-workspace.css";
 import "./order-confirmation.css";
 import { StoreProvider } from "@/components/store-provider";
