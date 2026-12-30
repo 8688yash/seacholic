@@ -1,3 +1,4 @@
+import {uniformAccessories} from "@/lib/uniform-accessories";
 import type {Product} from "@/data/products";
 export const uniformOptions = [
  {id:"single",label:"Single text",fee:99},
@@ -13,5 +14,5 @@ export const uniformProducts:Product[]=[
  {id:"uniform-set",slug:"merchant-navy-complete-uniform-set",name:"Merchant Navy Complete Uniform Set",category:"Uniform Set",collection:"Merchant Navy Uniform",collections:["Merchant Navy Uniform"],price:1699,color:"Black",colors:["Black","Grey"],sizes:shirtSizes.flatMap(s=>waistSizes.map(w=>s+" / "+w)),image:"/uniforms/set-model.jpeg",galleryImages:["/uniforms/set-model.jpeg","/uniforms/shirt-model.jpeg","/uniforms/trousers-black.jpeg","/uniforms/trousers-grey.jpeg"],description:"A white formal shirt and trousers together. Select the shirt and waist sizes separately. Embroidery is available on the shirt only.",material:"Formal uniform",rating:0}
 ];
 export function uniformFee(message?:string){return uniformOptions.find(o=>message===`uniform:${o.id}`)?.fee??250}
-export function isUniform(id:string){return uniformProducts.some(p=>p.id===id)}
+export function isUniform(id:string){return [...uniformProducts,...uniformAccessories].some(p=>p.id===id)}
 
