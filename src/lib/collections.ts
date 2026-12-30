@@ -23,6 +23,7 @@ const legacyCollections=[
 ] as const;
 
 export const storefrontCollections=[
+  {name:"Merchant Navy Uniform",description:"Formal shirts, trousers and personalised uniform sets for maritime professionals.",image:"/uniforms/set-model.jpeg"},
   {name:"Rank Collection",description:"Wear your rank. Represent your responsibility.",image:"/collections/ranks-collection.webp"},
   {name:"Ocean Collection",description:"Waves, tides, marine life and the endless blue.",image:"/collections/ocean-collection.webp"},
   {name:"Maritime Collection",description:"The identity and stories of life at sea.",image:"/collections/nautical-collection.webp"},
@@ -33,6 +34,7 @@ export const storefrontCollections=[
 
 export function visibleCollection(name:string):string{
   const key=name.trim().toLowerCase();
+  if(key==="merchant navy uniform")return "Merchant Navy Uniform";
   if(key==="rank collection")return "Rank Collection";
   if(["ocean collection","marine life collection","sailing & adventure collection"].includes(key))return "Ocean Collection";
   if(key==="engine room collection")return "Engine Room Collection";
@@ -46,6 +48,7 @@ const text=(product:CollectionProduct)=>`${product.name} ${product.category} ${p
 
 export function collectionForProduct(product:CollectionProduct){
   const current=String(product.collection||"").trim().toLowerCase();
+  if(current==="merchant navy uniform")return "Merchant Navy Uniform";
   const exact=legacyCollections.find(group=>group.name.toLowerCase()===current);
   const story=text(product);
   const designCode=(product.designCode||story.match(/\bsc2?[\s_-]*(rk|oc|ty|er|nv|na|ml|vh|vm|sh|hm|hu|lx|pv|nh|lh|le|ld)[\s_-]*\d{3}\b/i)?.[0]||"").toUpperCase().replace(/[\s_]+/g,"-").replace(/^SC-/,"SC2-");

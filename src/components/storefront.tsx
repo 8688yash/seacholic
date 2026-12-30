@@ -35,7 +35,7 @@ export function Header(){
   {shopMenu&&<div className="premium-mega">
    <button className="mega-back" onClick={()=>{setShopMenu(false);setMenu(true)}}>← Main menu</button>
    <div><span>THE COLLECTION</span><Link href="/shop" onClick={()=>{setShopMenu(false);setMenu(false)}}>Shop all pieces <ArrowRight size={15}/></Link><Link href="/#collections" onClick={()=>{setShopMenu(false);setMenu(false)}}>Explore collections</Link></div>
-   <div><span>APPAREL</span>{["T-Shirt","Polo Shirt","Hoodie","Sweatshirt"].map(c=><a key={c} href={"/shop?category="+encodeURIComponent(c)} onClick={()=>{setShopMenu(false);setMenu(false)}}>{c}</a>)}</div>
+   <div><span>APPAREL</span><Link href="/shop?collection=Merchant%20Navy%20Uniform" onClick={()=>{setShopMenu(false);setMenu(false)}}>Merchant Navy Uniform</Link>{["T-Shirt","Polo Shirt","Hoodie","Sweatshirt"].map(c=><a key={c} href={"/shop?category="+encodeURIComponent(c)} onClick={()=>{setShopMenu(false);setMenu(false)}}>{c}</a>)}</div>
    <div><span>SEACHOLIC</span><Link href="/customise" onClick={()=>{setShopMenu(false);setMenu(false)}}>Custom Studio</Link><Link href="/assistant" onClick={()=>{setShopMenu(false);setMenu(false)}}>Ask our assistant</Link><Link href="/about" onClick={()=>{setShopMenu(false);setMenu(false)}}>Our story</Link><Link href="/offers" onClick={()=>{setShopMenu(false);setMenu(false)}}>Current offers</Link></div>
    <Link className="mega-editorial" href="/shop" onClick={()=>{setShopMenu(false);setMenu(false)}}><img src="/editorial/wardrobe.jpg" alt=""/><span>Explore the edit <ArrowUpRight size={16}/></span></Link>
   </div>}
@@ -107,6 +107,12 @@ export function HomePage({catalogue=[...products]}:{catalogue?:Product[]}){
    </div>
    <HeroVideo/>
   </section>
+  <section className="uniform-home-feature">
+   <div className="uniform-home-photo"><img src="/uniforms/set-model.jpeg" alt="Merchant Navy formal uniform on a model" loading="lazy"/></div>
+   <div className="uniform-home-copy"><div className="eyebrow">THE MERCHANT NAVY COLLECTION</div><h2>Dress for the <i>profession.</i></h2><p>Explore formal uniform shirts, trousers and complete sets. Personalise your shirt with your name, rank or logo.</p>
+    <div className="uniform-home-actions"><Link className="button button-dark" href="/shop?collection=Merchant%20Navy%20Uniform">Shop uniforms <ArrowRight size={16}/></Link><Link className="premium-link" href="/customise/uniform">Personalise your shirt <ArrowUpRight size={16}/></Link></div>
+   </div>
+  </section>
   <NewArrivals catalogue={catalogue}/>
   <section className="premium-categories" id="collections">
    <div className="premium-section-head"><div><div className="eyebrow">EXPLORE SEACHOLIC</div><h2>Shop by <i>style.</i></h2></div><div className="slider-actions"><Link href="/shop" className="premium-link">View all <ArrowRight size={16}/></Link><button type="button" aria-label="Scroll styles left" onClick={()=>document.getElementById("style-category-slider")?.scrollBy({left:-360,behavior:"smooth"})}><ArrowLeft size={18}/></button><button type="button" aria-label="Scroll styles right" onClick={()=>document.getElementById("style-category-slider")?.scrollBy({left:360,behavior:"smooth"})}><ArrowRight size={18}/></button></div></div>
@@ -170,6 +176,7 @@ export function ShopPage({catalogue=[]}:{catalogue?:Product[]}){
   <div className="shop-title-band"><div className="eyebrow">SEACHOLIC / COLLECTION</div><h1>The <i>style collection.</i></h1><p>Discover apparel and accessories inspired by the ocean.</p></div>
   <div className="shop-body">
    <div className="shop-collection-tabs" aria-label="Curated collections"><span>COLLECTIONS</span><button className={!collection?"selected":""} onClick={()=>setCollection("")}>All stories</button>{storefrontCollections.map(c=><button key={c.name} className={collection===c.name?"selected":""} onClick={()=>setCollection(c.name)}>{c.name}</button>)}</div>
+   {collection==="Merchant Navy Uniform"&&<div className="uniform-shop-banner"><img src="/uniforms/set-model.jpeg" alt="Merchant Navy uniform model"/><div><div className="eyebrow">SEACHOLIC / UNIFORM ESSENTIALS</div><h2>Merchant Navy Uniform</h2><p>Formal shirts, trousers and complete sets with optional shirt embroidery.</p><Link className="premium-link" href="/customise/uniform">Open Uniform Studio <ArrowUpRight size={16}/></Link></div></div>}
    <div className="shop-category-tabs" aria-label="Product categories"><button className={!category?"selected":""} onClick={()=>setCategory("")}>All pieces</button>{categories.map(c=><button key={c} className={category===c?"selected":""} onClick={()=>setCategory(c)}>{c}</button>)}</div>
    <div className="premium-shop-tools"><label className="premium-shop-search"><Search size={17}/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search collection" aria-label="Search collection"/></label>
     <button className="shop-filter-button" onClick={()=>setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={16}/> Filters <ChevronDown size={15}/></button>

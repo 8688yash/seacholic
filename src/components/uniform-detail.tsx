@@ -12,6 +12,8 @@ export function UniformDetail({product:p,studio=false}:{product:Product;studio?:
  const [logo,setLogo]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const shirt=p.id!=="uniform-trousers",set=p.id==="uniform-set",fee=uniformOptions.find(o=>o.id===option)?.fee||0;
  const [photo,setPhoto]=useState(p.image);
+ const [preview,setPreview]=useState(false);
+ useEffect(()=>{setPreview(Boolean(option))},[option,first,second,font,placement,logo]);
  const [logoPreview,setLogoPreview]=useState("");
  useEffect(()=>{if(!logo)return;const url=URL.createObjectURL(logo);setLogoPreview(url);return()=>URL.revokeObjectURL(url)},[logo]);
  async function submit(e:React.FormEvent){e.preventDefault();setError("");
@@ -28,7 +30,15 @@ export function UniformDetail({product:p,studio=false}:{product:Product;studio?:
  }
  return <main className="uniform-page">
  <div className="uniform-crumb"><Link href="/shop">Shop</Link> / Merchant Navy Uniform</div>
- <div className="uniform-grid"><section><img className="uniform-main-photo" src={photo} alt={p.name}/><div className="uniform-thumbs">{[...new Set([p.image,...(p.galleryImages||[])])].map(src=><button type="button" key={src} onClick={()=>setPhoto(src)} aria-label="View product photo" aria-pressed={photo===src}><img src={src} alt=""/></button>)}</div></section>
+ <div className="uniform-grid"><section className="uniform-gallery">
+ {shirt&&option&&<div className="uniform-view-switch"><button type="button" aria-pressed={preview} onClick={()=>setPreview(true)}>Live embroidery preview</button><button type="button" aria-pressed={!preview} onClick={()=>setPreview(false)}>Product photos</button></div>}
+ {shirt&&option&&preview?<div className="uniform-live-photo">
+ <img className="uniform-main-photo" src="/uniforms/collection-2.jpeg" alt="Blank shirt with your embroidery preview"/>
+ <div className="uniform-live-stitch" style={{left:placement==="Left chest"?"65%":"35%",fontFamily:font==="serif"?"Georgia":font==="mono"?"monospace":"Arial"}}>
+ {option==="logo"&&logoPreview&&<img src={logoPreview} alt="Uploaded logo"/>}
+ <b>{first||"Your text"}</b>{option==="multiple"&&<small>{second||"Second text"}</small>}
+ </div><span>Live preview · approximate placement</span></div>:<img className="uniform-main-photo" src={photo} alt={p.name}/>}
+ <div className="uniform-thumbs">{[...new Set([p.image,...(p.galleryImages||[])])].map(src=><button type="button" key={src} onClick={()=>{setPhoto(src);setPreview(false)}} aria-label="View product photo" aria-pressed={photo===src&&!preview}><img src={src} alt=""/></button>)}</div></section>
  <section><div className="uniform-kicker">{studio?"SEACHOLIC UNIFORM STUDIO":"MERCHANT NAVY COLLECTION"}</div><h1>{p.name}</h1><p>{p.description}</p><h2>₹{p.price.toLocaleString("en-IN")}</h2>
  <form className="uniform-form" onSubmit={submit}>
  {shirt&&<label>Shirt size<select value={size} onChange={e=>setSize(e.target.value)}>{shirtSizes.map(s=><option key={s}>{s}</option>)}</select></label>}
@@ -40,7 +50,7 @@ export function UniformDetail({product:p,studio=false}:{product:Product;studio?:
  {option==="logo"&&<label>Logo artwork<input required type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setLogo(e.target.files?.[0]||null)}/></label>}
  <label>Font<select value={font} onChange={e=>setFont(e.target.value as typeof font)}><option value="maritime">Block</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
  <label>Placement<select value={placement} onChange={e=>setPlacement(e.target.value)}><option>Left chest</option><option>Right chest</option></select></label>
- <div className="uniform-preview"><div className="uniform-preview-shirt"><img src="/uniforms/collection-2.jpeg" alt="Blank uniform shirt preview"/><div className="uniform-stitch" style={{left:placement==="Left chest"?"65%":"35%",fontFamily:font==="serif"?"Georgia":font==="mono"?"monospace":"Arial"}}>{option==="logo"&&logoPreview&&<img src={logoPreview} alt="Logo preview"/>}<b>{first||"Your text"}</b>{option==="multiple"&&<small>{second||"Second text"}</small>}</div></div><small>Approximate embroidery placement</small></div>
+ <button type="button" className="uniform-preview-link" onClick={()=>{setPreview(true);document.querySelector(".uniform-gallery")?.scrollIntoView({behavior:"smooth",block:"nearest"})}}>View embroidery on shirt ↑</button>
  </div>}</fieldset>}
  <div className="uniform-total"><span>Base ₹{p.price} + embroidery ₹{fee}</span><strong>₹{p.price+fee}</strong></div>
  {error&&<p role="alert">{error}</p>}<button className="button button-dark" disabled={busy}>{busy?"Preparing…":"Add to bag"}</button>
